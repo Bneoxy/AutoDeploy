@@ -16,7 +16,7 @@ Generated files stay on the VPS. AutoDeploy does not commit anything to your app
 
 Commit your application code, package.json and preferably package-lock.json. Vite needs a build script that runs vite build. Next.js needs build and start scripts with next start.
 
-Generated builds use Node 22. Inside the image, AutoDeploy raises older Next.js 15 and 16 versions to 15.5.31 and 16.5.2 respectively. Supply your own Dockerfile for exact version control, other package managers or custom builds.
+Generated builds use Node 22 and respect the project’s Next.js version. Update dependencies in your repo before public deployment. If a lockfile omits optional Linux binaries, npm completes it inside the build image only.
 
 ## Multiple apps in one repository
 

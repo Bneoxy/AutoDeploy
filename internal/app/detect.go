@@ -169,8 +169,6 @@ func recipe(dir string) (string, int) {
 	}
 	if pkg.Dependencies["next"] != "" || pkg.DevDependencies["next"] != "" {
 		must(strings.Contains(pkg.Scripts["start"], "next start"), "Expected next start. Supply a Dockerfile for custom Next servers.")
-		// Only modify the disposable image, never the application's Git checkout.
-		install += ` && node -e 'const [m,n,p]=require("next/package.json").version.split(".").map(Number); if(m===15 && (n<5 || n===5&&p<31))console.log("15.5.31");else if(m===16&&(n<5||n===5&&p<2))console.log("16.5.2");else if(m<15)process.exit(1)' > /tmp/next-version && if [ -s /tmp/next-version ]; then npm install --no-save --no-audit --no-fund next@$(cat /tmp/next-version); fi`
 		return fmt.Sprintf(nodeBuild, install) + nextServer, 3000
 	}
 	must((pkg.Dependencies["vite"] != "" || pkg.DevDependencies["vite"] != "") && strings.Contains(pkg.Scripts["build"], "vite build"), "Expected Vite or Next.js. Supply a Dockerfile for other stacks.")
@@ -202,7 +200,7 @@ func (p Project) generate(sha string) {
 	release := p.release(sha)
 	src := release + "/src"
 	dir := directory(src, filepath.Join(src, p.Source))
-	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v2.Dockerfile"))
+	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v3.Dockerfile"))
 	service := map[string]any{"build": map[string]string{"context": dir, "dockerfile": file}, "restart": "unless-stopped", "ports": []string{fmt.Sprintf("%s:%d:%d", p.Bind, p.Port, port)}}
 	if p.Env != "" {
 		service["env_file"] = []string{p.Env}

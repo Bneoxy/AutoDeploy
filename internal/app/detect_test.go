@@ -13,7 +13,7 @@ func TestGeneratedWeb(t *testing.T) {
 		port                     int
 	}{
 		{"vite", `{"scripts":{"build":"vite build"},"devDependencies":{"vite":"^7.0.4"}}`, "try_files", 80},
-		{"next", `{"scripts":{"build":"next build","start":"next start"},"dependencies":{"next":"15.4.6"}}`, "15.5.31", 3000},
+		{"next", `{"scripts":{"build":"next build","start":"next start"},"dependencies":{"next":"15.4.6"}}`, "npm ci", 3000},
 		{"static", "", "index.html", 80},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -25,6 +25,9 @@ func TestGeneratedWeb(t *testing.T) {
 				save(dir+"/index.html", "ok")
 			}
 			file, port := dockerfile(dir, dir+"/generated")
+			if tc.name == "next" && (strings.Contains(read(file), "next@") || strings.Contains(read(file), "--no-save")) {
+				t.Fatal("unexpected framework upgrade")
+			}
 			if port != tc.port || !strings.Contains(read(file), tc.expected) || exists(dir+"/Dockerfile") {
 				t.Fatal(read(file))
 			}
