@@ -1,60 +1,67 @@
 # AutoDeploy
 
-Deploy a trusted GitHub project on a Linux VPS. Enter **repository** and **branch**. AutoDeploy detects the project, builds it with Docker Compose and watches for new commits.
+Connect a GitHub branch to your VPS. AutoDeploy checks for new commits every 60 seconds by default, builds your app with Docker and updates the running containers.
 
-## Install and open the menu
+[Install](#install-or-update) · [Deploy](#deploy-a-site) · [Menu](#menu-options) · [Uninstall](#uninstall)
 
-SSH as a dedicated non-root deployment user with sudo. Review [the installer](install.sh) and [host setup](scripts/dependencies.sh) before running them.
+## Install or update
+
+SSH into your Linux VPS as a **non-root user with sudo**. Run this in the VPS terminal.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.0/install.sh | bash -s -- v0.4.0 --menu
 ```
 
-On Ubuntu or Debian with systemd the installer attempts to install missing Git, Docker Engine, Buildx, Compose and supporting packages. You need Bash, curl, a working package manager and sudo to bootstrap. It may add your account to the docker group, which grants root-equivalent access. It does not remove conflicting packages or open firewall rules. A fresh server can take several minutes.
+The installer opens the menu. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
 
-Run `~/.local/bin/autodeploy` to reopen the menu. Omit --menu to install only, or use --setup to go directly to the two prompts.
+**Already installed?** Open the menu any time.
 
-## 1. Select Add project
-
-```text
-AutoDeploy  |  Projects
-1 Add project    2 Advanced setup    3 Check GitHub   4 Deploy
-5 History        6 Pause             7 Resume         8 Retry
-9 Rollback       T Replace token     0 Exit
+```bash
+~/.local/bin/autodeploy
 ```
 
-## 2. Enter the repository and branch
+## Deploy a site
+
+1. Choose **1 — Add project**.
+2. Paste your GitHub repository URL.
+3. Press **Enter** for the suggested branch, or type another branch.
 
 ```text
-1/2  GitHub repository [] your-account/my-site
-2/2  Branch [master]
+1/2  GitHub repository [] https://github.com/your-account/my-site
+2/2  Branch [main]
 ```
 
-Paste a GitHub URL or owner/repository. Press Enter to accept the detected default branch. **Submitting the branch enables deployment** with Docker access. Private repos also require authentication. Only use code you trust. Choose Advanced setup instead to review paths, environment files, hooks, workflow requirements and rollback before enabling.
+**Submitting the branch starts deployment.** Only connect code you trust with Docker access. A private repo also needs a [read-only token](docs/operations.md#private-repositories).
 
-## 3. Open the reported address
+- **Generated site** — Open the address printed by AutoDeploy once the release is healthy. For example, `http://YOUR_VPS_IP:18081`. Generated sites use plain HTTP.
+- **Existing Compose project** — Use the ports defined in your Compose file. AutoDeploy preserves those settings.
 
-For generated projects, the CLI prints a URL such as http://192.0.2.10:18081/. It uses the host's outbound IPv4 address and an available TCP port starting at 18081. The page becomes available after a successful build and health check. HTTP is unencrypted. Use a provider firewall to restrict access and configure HTTPS before using credentials. On NAT networks the address may be private. Existing Compose projects retain their own port mappings.
+Push a change to the selected branch to update the site. If AutoDeploy detected `ci.yml` or `ci.yaml` at setup, it waits for that commit to pass GitHub Actions. Otherwise it deploys without a CI check.
 
-## What AutoDeploy detects
+## Menu options
 
-| Repository contents | Behavior |
-|---|---|
-| Standard root Compose file | Uses the existing services, ports and volumes. Can generate a missing Dockerfile for a supported build context. |
-| Dockerfile without Compose | Uses its last numeric EXPOSE port and generates Compose. |
-| npm Vite app | Builds dist with Node 22 and serves it with Nginx, including browser route fallback. |
-| npm Next.js app | Builds with Node 22 and runs next start on port 3000 inside the container. |
-| Single index.html | Serves that file with Nginx. Use a Dockerfile for additional static assets. |
-| One nested app | Detects its directory. For ambiguous layouts use Advanced setup. |
+| Key | Option | What it does |
+|---|---|---|
+| 1 | Add project | Deploy using the repository and branch. |
+| 2 | Advanced setup | Choose files, CI, health checks, backups and rollback for a new project. |
+| 3 | Check GitHub | Show the latest commit and whether it can deploy. |
+| 4 | Deploy | Check for an eligible update now. |
+| 5 | History | See successful and failed deployments. |
+| 6 | Pause | Stop automatic updates. The site stays online. |
+| 7 | Resume | Restart automatic checks after a pause. |
+| 8 | Retry | Try again after fixing a failure. This can rerun migrations. |
+| 9 | Rollback | Restore the previous app release and pause updates. Database changes stay in place. |
+| T | Replace token | Update GitHub credentials. |
+| 0 | Exit | Close the menu. Monitoring continues. |
 
-Generated files stay in the VPS release directory. No source repository changes are needed. The generated Next.js build raises older Next 15 and 16 versions to at least 15.5.31 and 16.5.2 respectively inside the image. Test compatibility and keep source dependencies updated. For exact dependency control provide your own Dockerfile. Custom runtimes, workspaces, build-time secrets and non-npm package managers may require explicit project files.
+## Uninstall
 
-AutoDeploy detects .github/workflows/ci.yml or ci.yaml at registration and waits for a successful push run on the exact commit. If neither exists, quick setup deploys without a CI gate. The default polling interval is 60 seconds. A failed deployment pauses updates. Check history before retrying. Application rollback cannot undo database changes.
+Wait for deployments to finish. Run this as the same VPS user who installed AutoDeploy.
 
-## Guides
+```bash
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/main/scripts/uninstall.sh | bash
+```
 
-- [Prepare your own application](docs/prepare-your-app.md)
-- [Private access, settings and recovery](docs/operations.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Build and release](docs/development.md)
-- [Example project](example/)
+This removes AutoDeploy and its timer. **Your sites keep running.** Docker, databases, release files, settings and tokens remain on the server. Revoke tokens you no longer need.
+
+[Supported projects](docs/prepare-your-app.md) · [Advanced options](docs/operations.md) · [Troubleshooting](docs/troubleshooting.md) · [Developer guide](docs/development.md)

@@ -30,4 +30,4 @@ docker ps -a --filter label=com.docker.compose.project=demo
 
 ## Upgrade and removal
 
-Wait for the current deployment to finish. Pause affected projects, run the new version's installer and check the timer before resuming. For removal, run `bash scripts/uninstall.sh` from a source checkout or extracted release. It leaves containers, credentials, history, release files and user lingering in place. Revoke unused tokens and archive any files needed for recovery.
+Wait for deployments to finish. Use the [install or uninstall commands](../README.md#uninstall) as the same VPS user who installed AutoDeploy.
