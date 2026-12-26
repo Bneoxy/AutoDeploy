@@ -35,10 +35,14 @@ func (t *commandTail) reason() string {
 		if line == "" || sensitive.MatchString(line) || strings.ContainsAny(line, "\x1b\r") || len(line) > 300 {
 			continue
 		}
-		for _, hint := range []string{"no space left", "port is already allocated", "address already in use", "permission denied", "cannot find module", "module not found", "could not resolve", "not found", "unhealthy", "type error", "error ts", "npm error code", "npm err! code", "failed to compile", "out of memory", "no such file", "connection refused", "is required", "failed to fetch", "invalid reference"} {
+		for _, hint := range []string{"no space left", "port is already allocated", "address already in use", "permission denied", "cannot find module", "module not found", "could not resolve", "not found", "unhealthy", "type error", "error ts", "npm error code", "npm err! code", "error:", "cannot find native binding", "can't resolve", "out of memory", "no such file", "connection refused", "is required", "failed to fetch", "invalid reference"} {
 			if strings.Contains(low, hint) {
 				return line
 			}
+		}
+		if strings.Contains(low, "failed to compile") {
+			fallback = line
+			continue
 		}
 		if fallback == "" && (strings.Contains(low, "error") || strings.Contains(low, "failed")) {
 			fallback = line

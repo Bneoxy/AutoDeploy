@@ -159,7 +159,9 @@ func recipe(dir string) (string, int) {
 	must(pkg.Scripts["build"] != "", "Missing npm build script. Supply a Dockerfile.")
 	install := "npm install --no-audit --no-fund"
 	if regular(filepath.Join(dir, "package-lock.json")) {
-		install = "npm ci --no-audit --no-fund"
+		// npm can omit optional Linux binaries when a lock is written on Windows.
+		// Complete only affected locks in the disposable build layer.
+		install = `node -e 'const p=require("./package-lock.json").packages||{};const missing=Object.values(p).some(x=>Object.keys(x.optionalDependencies||{}).some(k=>k.includes("linux-"+process.arch)&&!p["node_modules/"+k]));if(missing)console.log("repair")' > /tmp/lock-check && if [ -s /tmp/lock-check ]; then echo "Resolving missing Linux optional dependencies"; npm install --package-lock-only --ignore-scripts --no-audit --no-fund; fi && npm ci --include=optional --no-audit --no-fund`
 	} else {
 		for _, lock := range []string{"yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb"} {
 			must(!exists(filepath.Join(dir, lock)), "Only npm projects are inferred. Supply a Dockerfile for "+lock)
@@ -200,7 +202,7 @@ func (p Project) generate(sha string) {
 	release := p.release(sha)
 	src := release + "/src"
 	dir := directory(src, filepath.Join(src, p.Source))
-	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.Dockerfile"))
+	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v2.Dockerfile"))
 	service := map[string]any{"build": map[string]string{"context": dir, "dockerfile": file}, "restart": "unless-stopped", "ports": []string{fmt.Sprintf("%s:%d:%d", p.Bind, p.Port, port)}}
 	if p.Env != "" {
 		service["env_file"] = []string{p.Env}

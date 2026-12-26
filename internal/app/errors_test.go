@@ -16,3 +16,11 @@ func TestFailureSummary(t *testing.T) {
 		t.Fatal("missing reason")
 	}
 }
+
+func TestWebpackReason(t *testing.T) {
+	tail := new(commandTail)
+	tail.Write([]byte("#10 Failed to compile.\nError: TOKEN=hidden\n#10 Error: Cannot find module 'lightningcss'\n"))
+	if tail.reason() != "#10 Error: Cannot find module 'lightningcss'" {
+		t.Fatal(tail.reason())
+	}
+}
