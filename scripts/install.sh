@@ -10,7 +10,7 @@ if [[ -n "$found" && "$found" != "$HOME/.local/bin/autodeploy" && "$found" != "$
   exit 1
 fi
 if [[ -e "$launcher" || -L "$launcher" ]]; then
-  if [[ -L "$launcher" ]] || { ! cmp -s scripts/launcher "$launcher" && [[ $(sha256sum "$launcher" | cut -d " " -f1) != be5e611067b7af1777649d47a8a6cea3b3effd30d47d9b627c7261a0f66a56ff ]]; }; then
+  if [[ -L "$launcher" ]] || { ! cmp -s scripts/launcher "$launcher" && [[ ! $(sha256sum "$launcher" | cut -d " " -f1) =~ ^(be5e611067b7af1777649d47a8a6cea3b3effd30d47d9b627c7261a0f66a56ff|30c67cafae3cc7815041f0a2bdba169cd2c6f20b234bdb6fd709f89884f58f68)$ ]]; }; then
     echo "Refusing to overwrite $launcher" >&2
     exit 1
   fi
@@ -50,14 +50,20 @@ units="$HOME/.config/systemd/user"
 mkdir -p "$units" "$HOME/.local/bin"
 install -m 700 "$bin" "$HOME/.local/bin/autodeploy-bin.new"
 mv "$HOME/.local/bin/autodeploy-bin.new" "$HOME/.local/bin/autodeploy-bin"
+install -m 600 scripts/uninstall.sh "$HOME/.local/bin/autodeploy-uninstall.sh"
 cat > "$HOME/.local/bin/autodeploy.new" <<'WRAPPER'
 #!/usr/bin/env bash
 set -eu
 if [[ -S /var/run/docker.sock && ! -w /var/run/docker.sock ]] && id -nG "$(id -un)" | grep -qw docker; then
   printf -v command '%q ' /usr/bin/setpriv --no-new-privs "$HOME/.local/bin/autodeploy-bin" "$@"
-  exec sg docker -c "$command"
+  sg docker -c "$command" || status=$?
+else
+  "$HOME/.local/bin/autodeploy-bin" "$@" || status=$?
 fi
-exec "$HOME/.local/bin/autodeploy-bin" "$@"
+if [[ ${status:-0} == 77 ]]; then
+  exec bash "$HOME/.local/bin/autodeploy-uninstall.sh" --confirm
+fi
+exit "${status:-0}"
 WRAPPER
 chmod 700 "$HOME/.local/bin/autodeploy.new"
 mv "$HOME/.local/bin/autodeploy.new" "$HOME/.local/bin/autodeploy"

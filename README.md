@@ -11,7 +11,7 @@ Generated Next.js and Vite builds require `package-lock.json`. AutoDeploy runs `
 SSH into your Linux VPS as **root** or **any regular user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.8/install.sh | bash -s -- v0.4.8 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.9/install.sh | bash -s -- v0.4.9 --menu
 ```
 
 The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
@@ -64,6 +64,7 @@ Push a change to the selected branch to update the site. If AutoDeploy detected 
 | 8 | Retry | Try again after fixing a failure. This can rerun migrations. |
 | 9 | Rollback | Restore the previous app release and pause updates. Database changes stay in place. |
 | T | Replace token | Update GitHub credentials. |
+| U | Uninstall | Type yes to remove AutoDeploy. |
 | 0 | Exit | Close the menu. Monitoring continues. |
 
 ## If a build fails
@@ -74,7 +75,9 @@ The portrait works over SSH with no extra packages. Ordinary UTF-8 color termina
 
 ## Uninstall
 
-Wait for deployments to finish. Run this as the same VPS user who installed AutoDeploy.
+Choose **U** in the menu or run `autodeploy uninstall`. Type `yes` to confirm. Press Enter to cancel.
+
+For older versions use the command below. Wait for deployments to finish. Run this as the same VPS user who installed AutoDeploy.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/main/scripts/uninstall.sh | bash

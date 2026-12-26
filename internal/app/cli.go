@@ -106,6 +106,9 @@ func Main() {
 	}()
 	check(os.MkdirAll(root, 0700))
 	a := os.Args
+	if len(a) == 2 && a[1] == "uninstall" {
+		os.Exit(77)
+	}
 	if len(a) == 1 || len(a) == 2 && a[1] == "menu" {
 		menu()
 		return

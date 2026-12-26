@@ -25,8 +25,12 @@ func menu() {
 		}
 		fmt.Println("1 Add project    2 Advanced setup    3 Check GitHub   4 Deploy")
 		fmt.Println("5 History        6 Pause             7 Resume         8 Retry")
-		fmt.Println("9 Rollback       T Replace token     0 Exit")
+		fmt.Println("9 Rollback       T Replace token     U Uninstall      0 Exit")
 		choice := strings.ToLower(ask("Action", "0"))
+		// The installing user's launcher confirms and performs removal.
+		if choice == "u" || choice == "uninstall" {
+			os.Exit(77)
+		}
 		if choice == "0" || choice == "q" {
 			return
 		}

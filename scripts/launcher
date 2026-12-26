@@ -7,7 +7,12 @@ if [ "$(id -u)" = 0 ]; then
     exit 1
   fi
   cd /var/lib/autodeploy
-  exec runuser -u autodeploy-svc -- env HOME=/var/lib/autodeploy /usr/local/lib/autodeploy/autodeploy "$@"
+  runuser -u autodeploy-svc -- env HOME=/var/lib/autodeploy /usr/local/lib/autodeploy/autodeploy "$@" || status=$?
+  if [ "${status:-0}" = 77 ]; then
+    cd /
+    exec /bin/bash /usr/local/lib/autodeploy/uninstall.sh --confirm
+  fi
+  exit "${status:-0}"
 fi
 if [ ! -x "$HOME/.local/bin/autodeploy" ]; then
   echo 'AutoDeploy is not installed for this user.' >&2

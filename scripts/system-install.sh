@@ -19,6 +19,7 @@ getent group docker >/dev/null
 echo 'Enabling Docker access for autodeploy-svc. Only deploy trusted repositories.'
 usermod -aG docker "$account"
 runuser -u "$account" -- docker info >/dev/null
+install -m 0644 scripts/uninstall.sh "$lib/uninstall.sh"
 install -m 0755 "$1" "$lib/autodeploy.new"
 mv "$lib/autodeploy.new" "$lib/autodeploy"
 install -d -m 0755 /usr/local/bin
