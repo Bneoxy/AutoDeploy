@@ -11,7 +11,7 @@ Generated Next.js and Vite builds require `package-lock.json`. AutoDeploy restor
 SSH into your Linux VPS as **root** or **any regular user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.14/install.sh | bash -s -- v0.4.14 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.15/install.sh | bash -s -- v0.4.15 --menu
 ```
 
 The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
@@ -59,7 +59,7 @@ Choose **1** again for each site. For example, use port 18081 for the storefront
 
 For existing Compose files, Enter keeps the original port mappings. A custom port replaces a single TCP mapping and preserves its bind address. Use the original mappings for multi-port stacks. A custom mapping requires Compose support for `!override`.
 
-Choose **P** to see projects and ports. Select a project and type its name to remove it. Enter cancels. You can also run `autodeploy delete NAME`. Removal stops monitoring, removes owned containers and frees their ports. Files stored only in containers are lost. Volumes, images and archived files including credentials remain. Revoke unused tokens. The older `remove` command only archives a paused project and leaves containers running.
+Choose **P** to see projects and ports. Select the project number. Enter **R** to remove or **C** to cancel. Pressing Enter alone cancels. Menu choices and yes/no confirmations ignore capitalization. You can also run `autodeploy delete NAME`. Removal stops monitoring, removes owned containers and frees their ports. Files stored only in containers are lost. Volumes, images and archived files including credentials remain. Revoke unused tokens. The older `remove` command only archives a paused project and leaves containers running.
 
 ## Menu options
 

@@ -61,7 +61,7 @@ func manageProjects(projects []Project) {
 func (p Project) deleteProject() {
 	fmt.Println(p.summary())
 	fmt.Println("Stops and removes this project's containers. Unsaved container files will be lost. Volumes, images and archived settings (including tokens) remain.")
-	if ask("Type "+p.Name+" to remove, Enter to cancel", "") != p.Name {
+	if !confirmRemoval(p.Name) {
 		fmt.Println("Cancelled.")
 		return
 	}
@@ -79,4 +79,17 @@ func (p Project) deleteProject() {
 	dest := filepath.Join(root, ".archived-"+p.Name+"-"+strconv.FormatInt(time.Now().UnixNano(), 10))
 	check(os.Rename(p.Dir, dest))
 	fmt.Printf("Removed %s. Its port reservation is free. Archived files: %s\n", p.Name, dest)
+}
+
+func confirmRemoval(name string) bool {
+	for {
+		switch strings.ToLower(ask(name+"  R Remove / C Cancel", "C")) {
+		case "r", "remove", "yes", "y":
+			return true
+		case "c", "cancel", "n", "no":
+			return false
+		default:
+			fmt.Println("Choose R to remove or C to cancel.")
+		}
+	}
 }

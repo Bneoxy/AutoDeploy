@@ -3,7 +3,7 @@ set -euo pipefail
 if [[ ${1:-} == --confirm ]]; then
   echo 'Remove AutoDeploy and stop monitoring? Sites, Docker, project files and tokens will stay.'
   read -r -p 'Type yes to uninstall [no] ' answer || answer=no
-  [[ $answer == yes ]] || { echo 'Cancelled.'; exit 0; }
+  [[ ${answer,,} == yes ]] || { echo 'Cancelled.'; exit 0; }
 fi
 uninstall_autodeploy() {
   if (( EUID == 0 )); then

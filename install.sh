@@ -3,7 +3,7 @@
 set -euo pipefail
 if (( EUID == 0 )); then sudo(){ "$@"; }; fi
 umask 077
-version=${1:-v0.4.14}
+version=${1:-v0.4.15}
 [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected vMAJOR.MINOR.PATCH" >&2; exit 2; }
 [[ $(uname -s) == Linux ]] || { echo 'Linux required' >&2; exit 1; }
 case "$(uname -m)" in

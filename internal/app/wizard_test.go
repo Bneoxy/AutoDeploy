@@ -85,7 +85,7 @@ esac
 		t.Fatal(p.Port)
 	}
 	sites := []Project{project("site"), project("site-2")}
-	input = bufio.NewReader(strings.NewReader("1\n\n1\nsite\n1\nsite\n"))
+	input = bufio.NewReader(strings.NewReader("1\n\n1\nr\n1\nR\n"))
 	manageProjects(sites)
 	t.Setenv("OWNER", "foreign")
 	if attempt(func() { manageProjects(sites) }) == nil || exists(root+"/calls") || exists(sites[0].file("paused")) {
@@ -135,10 +135,21 @@ func TestDockerGeneratedPorts(t *testing.T) {
 		p.up(sha)
 		run("", nil, false, "curl", "--retry", "5", "--retry-connrefused", "-fsS", fmt.Sprintf("http://127.0.0.1:%d/", p.Port))
 	}
-	input = bufio.NewReader(strings.NewReader("ad-port-test\n"))
+	input = bufio.NewReader(strings.NewReader("r\n"))
 	project("ad-port-test").action("delete")
 	run("", nil, false, "curl", "-fsS", "http://127.0.0.1:18102/")
 	if !portFree("127.0.0.1", 18101, reservedPorts()) {
 		t.Fatal("port not released")
+	}
+}
+
+func TestRemovalChoices(t *testing.T) {
+	old := input
+	defer func() { input = old }()
+	for answer, want := range map[string]bool{"R": true, "r": true, "Yes": true, "YES": true, "yes": true, "C": false, "c": false, "": false, "invalid\nC": false, "No": false} {
+		input = bufio.NewReader(strings.NewReader(answer + "\n"))
+		if confirmRemoval("demo") != want {
+			t.Errorf("unexpected result for %q", answer)
+		}
 	}
 }
