@@ -23,47 +23,79 @@ Keep production credentials on the VPS. Use named volumes or persistent absolute
 
 ## Install on a server
 
-Sign in directly over SSH as a dedicated non-root user with local Docker access. Install Git, curl, Bash, coreutils, tar, gzip, and Docker Compose with support for `up --wait`. The user must have a systemd user session. The installer uses sudo to enable user services after logout if necessary.
+The images show terminal output captured using a **simulated VPS** with local [v0.2.0](https://github.com/Bneoxy/AutoDeploy/releases/tag/v0.2.0) packages and stand-ins for GitHub, Docker and systemd.
 
-After [v0.2.0](https://github.com/Bneoxy/AutoDeploy/releases/tag/v0.2.0) is published, download and inspect the installer before running it.
+### 1. Check your Linux server
+
+SSH directly as a dedicated non-root user. Install Git, curl, Bash, coreutils, tar, gzip and Docker Compose. Check that you have Docker access, Compose wait support and a systemd user session.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.2.0/install.sh -o install-autodeploy.sh
-less install-autodeploy.sh
-bash install-autodeploy.sh v0.2.0
+uname -m
+docker info >/dev/null && echo "Docker accessible"
+docker compose up --help | grep -- --wait-timeout
+systemctl --user list-timers --no-pager
+```
+
+Look for x86_64, aarch64 or arm64. Resolve any errors before continuing.
+
+### 2. Install with Bash
+
+Copy this command on the VPS. To inspect the installer first, run only the part before `&&`, read the file with `less install-autodeploy.sh`, then run the Bash command after `&&`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.2.0/install.sh -o install-autodeploy.sh && bash install-autodeploy.sh v0.2.0
+```
+
+![Linux package and binary checksum verification and active timer](docs/images/install.svg)
+
+Both checksums should say **OK**. Stop if either fails. The packages and checksums come from the same GitHub release. The installer may request sudo to keep services running after logout.
+
+### 3. Check the timer
+
+```bash
 export PATH="$HOME/.local/bin:$PATH"
+systemctl --user is-active autodeploy.timer
 autodeploy list
 ```
 
-The installer selects the CPU architecture and checks the archive against the checksum published with it. Both come from the same GitHub release. Only install releases you trust. To build from a checkout instead, see [Development](docs/development.md).
+Expect **active**. An empty list is normal before registration. In a new SSH session, repeat the export or use `~/.local/bin/autodeploy`.
 
-## First deployment
+### 4. Connect your first repository
 
-Run `autodeploy add demo`. Use a repository you control. For a test, fork this repo with Actions enabled, then push a change to main so a push run exists.
-
-| Prompt | Test value |
-|---|---|
-| Repository | Your GitHub username followed by /AutoDeploy |
-| Branch | main |
-| Compose path | example/compose.yml |
-| External environment file | Leave blank |
-| Workflow | ci.yml |
-| Health check | http://127.0.0.1:18080/ |
-| Interval | 60 seconds |
-| Backup and migration commands | Leave blank for this stateless example |
-| Automatic rollback | yes |
-| Token | Leave blank for a public repository |
-
-Confirm only after checking the project and port. The first eligible commit deploys automatically. The sample listens on the VPS loopback interface.
+Copy the [three example files](example/) into the root of a fresh public GitHub repository you control. Push them to main and leave port 18080 free on the VPS. For an existing codebase, use the [application layout guide](docs/prepare-your-app.md).
 
 ```bash
-autodeploy check demo
+autodeploy add demo
+```
+
+Replace `your-account/my-site` with your repository. Gold text shows the typed answers. Press Enter to accept a default or leave an optional field empty.
+
+![Setup wizard showing a root compose.yml, a loopback health URL and the final confirmation](docs/images/wizard.svg)
+
+- **Workflow** — `none` skips CI for this isolated example. For a real app, enter a workflow filename such as `ci.yml` that runs on pushes.
+- **Health URL** — use `http://127.0.0.1:18080/` for this example.
+- **Token** — leave blank for public access. For private repositories, use [read-only permissions](docs/operations.md#github-access) and enter the token only at the hidden prompt.
+- **Confirmation** — type `yes` only if you trust the branch with Docker access. The next eligible poll can deploy it.
+
+### 5. Confirm the deployment
+
+```bash
+autodeploy list
+```
+
+![Newly registered demo with an empty live field before the first deployment](docs/images/status.svg)
+
+An empty `live=` means no healthy release has been recorded yet. Allow time for the first poll and build, then run the following commands.
+
+```bash
 autodeploy status demo
 autodeploy history demo
 curl -fsS http://127.0.0.1:18080/
 ```
 
-Change `example/index.html` and push again. Once the push workflow succeeds and the timer runs, the page should show the new text. To stop the sample, run `autodeploy pause demo` and then `docker compose -p demo -f example/compose.yml down` from your checkout.
+Look for a commit SHA after `live=`, a healthy entry in history and the text **AutoDeploy test release 1**. Change index.html and push again to test automatic updates. If the SHA stays empty, follow [Troubleshooting](docs/troubleshooting.md).
+
+To stop the example, run `autodeploy pause demo`, then run `docker compose -p demo -f compose.yml down` from a checkout of the demo repository on the VPS. Pausing alone leaves containers running.
 
 ## Guides
 
