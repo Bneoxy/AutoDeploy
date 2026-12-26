@@ -30,3 +30,15 @@ Each commit gets a fresh shallow clone with .git removed. The tool builds local 
 Configure and test your own backup command that exits nonzero on failure. There is no built-in database recovery. Use backwards-compatible migrations and verify backups independently. Do not put secrets in commands or log output.
 
 Compose up uses --wait and --remove-orphans for the selected project. Add container health checks and a direct origin HTTP endpoint returning 2xx. Containers without checks only have to start. No zero-downtime guarantee. Optional application rollback on failed startup or HTTP checks cannot undo migrations, volume writes, environment changes or external effects. It requires retained local images. Disk cleanup is manual in this version. Monitor docker system df and the releases directory. Do not prune rollback images.
+
+## Open the sample site on a VPS IP
+
+The example binds to 127.0.0.1 by default. To make the static demo reachable from the internet, set AUTODEPLOY_DEMO_IP to an IPv4 address assigned to the VPS network interface in the project's external environment file. For example, replace the documentation address below with your actual IP.
+
+```dotenv
+AUTODEPLOY_DEMO_IP=192.0.2.10
+```
+
+Select the absolute path to this file during setup. Use http://YOUR_IP:18080/ in the browser. This exposes the unauthenticated demo over plain HTTP. Restrict inbound TCP 18080 to your own client IP in the provider firewall if needed. No database or application secrets belong on this page. The container's internal health check stays on loopback. A host-level HTTP probe should use the selected address.
+
+Changing the environment file alone does not trigger a new deployment. Apply it on the next commit or recreate just the web service with the live release's Compose file, image override and external environment file. To return to local access, remove the variable and recreate the service.
