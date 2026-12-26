@@ -15,8 +15,9 @@ jobs:
       - run: bash scripts/build.sh
       - run: go vet -mod=vendor ./...
       - run: for script in install.sh scripts/*.sh; do bash -n "$script"; done
+      - run: chmod 600 example/index.html
       - run: docker compose -f example/compose.yml up -d --build --wait --wait-timeout 90
-      - run: curl -fsS http://127.0.0.1:18080/
+      - run: curl -fsS http://127.0.0.1:18080/ | cmp - example/index.html
       - if: always()
         run: docker compose -f example/compose.yml down
   publish:
