@@ -29,4 +29,4 @@ Choose **2 — Advanced setup**. Enter the Compose path, or enter `auto` and spe
 
 Generated sites use plain HTTP. Set up HTTPS before sending credentials. Keep secrets outside Git and use named volumes or absolute host paths for data. AutoDeploy refuses to take over an already running Compose project.
 
-Generated npm builds log the builder memory limit and raise Node old space only when 70% of the detected memory (capped at 3072 MiB) exceeds the default heap. This applies only to compilation. Native compilers and other processes also need RAM.
+Generated npm builds below 2 GiB RAM limit parallel work and allow Node old space up to 70% of RAM plus half the usable swap, capped at 1536 MiB. Higher-memory builds use 70% of RAM capped at 3072 MiB. These settings never lower the default heap. The build reads free swap and container limits at compile time. Unknown limits get no swap allowance. Swap can slow compilation. No host settings or runtime limits are changed.

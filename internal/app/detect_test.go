@@ -127,10 +127,30 @@ func TestBuildHeap(t *testing.T) {
 		{"8192", "0", "512", "--max-old-space-size=3072"},
 		{"4096", "512", "512", ""},
 	} {
-		stub := "require('node:os').totalmem=()=>" + tc.ram + "*1048576;process.constrainedMemory=()=>" + tc.limit + "*1048576;require('node:v8').getHeapStatistics=()=>({heap_size_limit:" + tc.heap + "*1048576});"
+		stub := "require('node:fs').readFileSync=()=>'';require('node:fs').writeFileSync=()=>{};require('node:os').totalmem=()=>" + tc.ram + "*1048576;process.constrainedMemory=()=>" + tc.limit + "*1048576;require('node:v8').getHeapStatistics=()=>({heap_size_limit:" + tc.heap + "*1048576});"
 		out, err := exec.Command("node", "-e", stub+heapProbe).Output()
 		if err != nil || strings.TrimSpace(string(out)) != tc.want {
 			t.Fatal(tc, string(out), err)
+		}
+	}
+}
+
+func TestLowMemorySwap(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node unavailable")
+	}
+	for _, tc := range []struct{ max, want string }{
+		{"max", "1536"}, {"0", "663"}, {"536870912", "855"}, {"", "663"},
+	} {
+		stub := `const mock=require('node:fs');
+ mock.readFileSync=p=>p.endsWith('meminfo')?'SwapFree: 2202009 kB':p.endsWith('swap.current')?'134217728':p.endsWith('swap.max')?'` + tc.max + `':'';
+ mock.writeFileSync=()=>console.log("low");
+ require('node:os').totalmem=()=>948*1048576;
+ process.constrainedMemory=()=>0;
+ require('node:v8').getHeapStatistics=()=>({heap_size_limit:487*1048576});`
+		out, e := exec.Command("node", "-e", stub+heapProbe).Output()
+		if e != nil || strings.TrimSpace(string(out)) != "low\n--max-old-space-size="+tc.want {
+			t.Fatal(tc, string(out), e)
 		}
 	}
 }

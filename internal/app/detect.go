@@ -134,9 +134,15 @@ RUN node <<'NATIVE'
 RUN %s
 RUN node -e 'for(const [key,v] of Object.entries(require("/tmp/native-pins.json"))) if(require("./"+key+"/package.json").version!==v)throw Error("Expected "+key+"@"+v)'
 COPY . .
-RUN node > /tmp/heap-options <<'HEAP'
+RUN <<'BUILD'
+set -eu
+node > /tmp/heap-options <<'HEAP'
 ` + heapProbe + `HEAP
-RUN NODE_OPTIONS="$(cat /tmp/heap-options)" npm run build
+if [ -f /tmp/autodeploy-low-memory ]; then
+  export CIRCLE_NODE_TOTAL=1 RAYON_NUM_THREADS=1 UV_THREADPOOL_SIZE=1 GOMAXPROCS=1
+fi
+NODE_OPTIONS="$(cat /tmp/heap-options)" npm run build
+BUILD
 `
 
 const staticServer = `FROM nginx:alpine
@@ -206,7 +212,7 @@ func (p Project) generate(sha string) {
 	release := p.release(sha)
 	src := release + "/src"
 	dir := directory(src, filepath.Join(src, p.Source))
-	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v6.Dockerfile"))
+	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v7.Dockerfile"))
 	service := map[string]any{"build": map[string]string{"context": dir, "dockerfile": file}, "restart": "unless-stopped", "ports": []string{fmt.Sprintf("%s:%d:%d", p.Bind, p.Port, port)}}
 	if p.Env != "" {
 		service["env_file"] = []string{p.Env}

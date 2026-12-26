@@ -69,7 +69,7 @@ func (p Project) diagnose(stage string, failure any) string {
 		"Recheck":   "Check GitHub connectivity and CI.",
 	}[stage]
 	if strings.Contains(strings.ToLower(fmt.Sprint(failure)), "heap out of memory") {
-		tip = "Node exhausted its heap. Check the Build memory line and available RAM with free -h. Increase the builder memory limit or build on a larger machine."
+		tip = "Node exhausted its heap. Check the Build memory line and available RAM with free -h. Check usable swap in the build output and avoid running simultaneous builds."
 	}
 	logs := "journalctl --user -u autodeploy.service -n 80 --no-pager"
 	if os.Getenv("HOME") == "/var/lib/autodeploy" {
