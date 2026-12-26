@@ -18,8 +18,8 @@ func (p Project) action(cmd string) {
 	}
 	must(exists(p.file("config.yml")), "unknown project")
 	if cmd == "status" {
-		if addr := read(p.file("address")); addr != "" {
-			fmt.Println(p.Name, addr)
+		if details := p.lastSite(read(p.file("live"))); details != "" {
+			fmt.Printf("%s — last healthy release\n%s\n", p.Name, details)
 		}
 		fmt.Printf("%s live=%s previous=%s paused=%t pending=%s\n", p.Name, read(p.file("live")), read(p.file("previous")), exists(p.file("paused")), read(p.file("pending")))
 		return

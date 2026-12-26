@@ -139,6 +139,7 @@ func (p Project) mark(sha, old string) {
 	save(p.file("live"), sha)
 	p.event("healthy " + sha)
 	check(os.Remove(p.file("pending")))
+	p.announce(sha)
 }
 func (p Project) restore() {
 	old := read(p.file("live"))
@@ -185,6 +186,7 @@ func (p Project) deploy(sha string) {
 			p.event("restoring " + old)
 			p.up(old)
 			p.event("restored " + old)
+			p.announce(old)
 			check(os.Remove(p.file("pending")))
 		}
 		panic(failure)

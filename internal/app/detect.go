@@ -57,7 +57,7 @@ func (p *Project) auto(files map[string]bool) {
 	p.Compose = "generated.json"
 	p.Bind = serverIP()
 	p.Port = availablePort(p.Bind)
-	fmt.Printf("Generating a web stack for %s. Public endpoint %s\n", p.Source, p.address())
+	fmt.Printf("Preparing web stack for %s...\n", p.Source)
 }
 func serverIP() string {
 	// UDP route selection does not transmit a packet.

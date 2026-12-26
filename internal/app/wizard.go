@@ -229,11 +229,9 @@ func setup(p Project, advanced bool) {
 	b, e := yaml.Marshal(p.Config)
 	check(e)
 	save(p.file("config.yml"), string(b))
-	if p.Source != "" {
-		save(p.file("address"), p.address())
-	}
+
 	check(os.Rename(tmp, dest))
 	fmt.Println("Registered", p.Name)
 	project(p.Name).action("deploy")
-	project(p.Name).action("status")
+
 }

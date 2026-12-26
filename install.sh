@@ -2,7 +2,7 @@
 # Bootstrap a tagged AutoDeploy release from GitHub.
 set -euo pipefail
 umask 077
-version=${1:-v0.4.0}
+version=${1:-v0.4.1}
 [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected vMAJOR.MINOR.PATCH" >&2; exit 2; }
 [[ $(uname -s) == Linux ]] || { echo 'Linux required' >&2; exit 1; }
 case "$(uname -m)" in

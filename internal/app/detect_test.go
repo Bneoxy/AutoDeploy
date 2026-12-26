@@ -70,6 +70,10 @@ func TestDockerGenerated(t *testing.T) {
 			}()
 			p.prepare(sha)
 			p.up(sha)
+			raw := p.compose(sha, true, false, "ps", "--format", "json")
+			if sites := composeSites(raw); len(sites) != 1 || !strings.Contains(sites[0], p.address()) {
+				t.Fatalf("missing published site: %v, ps: %s", sites, raw)
+			}
 			if !strings.Contains(run("", nil, false, "curl", "-fsS", p.address()), "Autodeploy fixture") {
 				t.Fatal("unexpected response")
 			}

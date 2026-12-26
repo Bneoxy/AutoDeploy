@@ -9,7 +9,7 @@ Connect a GitHub branch to your VPS. AutoDeploy checks for new commits every 60 
 SSH into your Linux VPS as a **non-root user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.0/install.sh | bash -s -- v0.4.0 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.1/install.sh | bash -s -- v0.4.1 --menu
 ```
 
 The installer opens the menu. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
@@ -33,8 +33,16 @@ The installer opens the menu. On Ubuntu and Debian it also checks for missing Do
 
 **Submitting the branch starts deployment.** Only connect code you trust with Docker access. A private repo also needs a [read-only token](docs/operations.md#private-repositories).
 
-- **Generated site** — Open the address printed by AutoDeploy once the release is healthy. For example, `http://YOUR_VPS_IP:18081`. Generated sites use plain HTTP.
-- **Existing Compose project** — Use the ports defined in your Compose file. AutoDeploy preserves those settings.
+After the checks pass, AutoDeploy prints the address. For example:
+
+```text
+Your site passed its checks on the VPS.
+Site: http://192.0.2.10:18081/
+IP:   192.0.2.10
+Port: 18081
+```
+
+Open the URL printed for **your** server. To see it again, run `~/.local/bin/autodeploy list`. The menu shows the last healthy release. A VPS-only address needs an SSH tunnel. A firewall may block external access. For HTTPS health checks, the hostname’s DNS addresses may belong to a proxy.
 
 Push a change to the selected branch to update the site. If AutoDeploy detected `ci.yml` or `ci.yaml` at setup, it waits for that commit to pass GitHub Actions. Otherwise it deploys without a CI check.
 
