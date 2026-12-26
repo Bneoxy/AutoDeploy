@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 uninstall_autodeploy() {
-  [[ $(id -u) != 0 ]] || { echo "Run as the user who installed AutoDeploy."; return 1; }
+  if (( EUID == 0 )); then
+    [[ -f /usr/local/lib/autodeploy/uid && -f /etc/systemd/system/autodeploy-system.timer ]] || { echo 'No root installation. Run as the installing user.'; return 1; }
+    systemctl disable --now autodeploy-system.timer
+    case "$(systemctl show autodeploy-system.service -p ActiveState --value)" in
+      inactive|failed) ;;
+      *) echo "Wait for the current deployment to finish and retry."; return 1 ;;
+    esac
+    rm -f /etc/systemd/system/autodeploy-system.{timer,service} /usr/local/lib/autodeploy/autodeploy
+    systemctl daemon-reload
+    echo 'Removed system timer and binary. Kept project data, service account, containers and shared launcher.'
+    return
+  fi
   export XDG_RUNTIME_DIR="/run/user/$(id -u)"
   export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
   local units="$HOME/.config/systemd/user" state
@@ -19,7 +30,7 @@ uninstall_autodeploy() {
     "$HOME/.local/bin/autodeploy" "$HOME/.local/bin/autodeploy-bin"
   systemctl --user daemon-reload
   local launcher=/usr/local/bin/autodeploy
-  if [[ -f "$units/autodeploy.launcher.sha256" && -f "$launcher" && ! -L "$launcher" ]]; then
+  if [[ ! -x /usr/local/lib/autodeploy/autodeploy && -f "$units/autodeploy.launcher.sha256" && -f "$launcher" && ! -L "$launcher" ]]; then
     if [[ $(sha256sum "$launcher" | cut -d ' ' -f1) == "$(cat "$units/autodeploy.launcher.sha256")" ]]; then
       sudo rm -f -- "$launcher"
       rm -f "$units/autodeploy.launcher.sha256"

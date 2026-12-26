@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install missing host components only. Never remove an existing runtime.
 set -euo pipefail
+if (( EUID == 0 )); then sudo(){ "$@"; }; fi
 updated=0
 apt_install(){
   source /etc/os-release

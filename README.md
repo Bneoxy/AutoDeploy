@@ -6,13 +6,15 @@ Connect a GitHub branch to your VPS. AutoDeploy checks for new commits every 60 
 
 ## Install or update
 
-SSH into your Linux VPS as a **non-root user with sudo**. Run this in the VPS terminal.
+SSH into your Linux VPS as **root** or **any regular user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.2/install.sh | bash -s -- v0.4.2 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.3/install.sh | bash -s -- v0.4.3 --menu
 ```
 
 The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
+
+Use the same account for upgrades. Each user has separate projects. A root install runs deployments as `autodeploy-svc` with Docker access, which is root-equivalent. It does not import projects registered under a different user.
 
 **Already installed?** Open the menu any time.
 
@@ -76,6 +78,6 @@ Wait for deployments to finish. Run this as the same VPS user who installed Auto
 curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/main/scripts/uninstall.sh | bash
 ```
 
-This removes AutoDeploy and its timer. **Your sites keep running.** Docker, databases, release files, settings and tokens remain on the server. Revoke tokens you no longer need.
+This removes the installed binary and timer. A root uninstall retains the shared launcher and service account. **Your sites keep running.** Docker, databases, release files, settings and tokens remain on the server. Revoke tokens you no longer need.
 
 [Supported projects](docs/prepare-your-app.md) · [Advanced options](docs/operations.md) · [Troubleshooting](docs/troubleshooting.md) · [Developer guide](docs/development.md)

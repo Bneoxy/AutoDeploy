@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
-[[ $(id -u) != 0 ]] || { echo "Use a non-root account with Docker access"; exit 1; }
+
 launcher=/usr/local/bin/autodeploy
 found=$(command -v autodeploy || true)
 if [[ -n "$found" && "$found" != "$HOME/.local/bin/autodeploy" && "$found" != "$launcher" ]]; then
@@ -10,7 +10,7 @@ if [[ -n "$found" && "$found" != "$HOME/.local/bin/autodeploy" && "$found" != "$
   exit 1
 fi
 if [[ -e "$launcher" || -L "$launcher" ]]; then
-  if [[ -L "$launcher" ]] || ! cmp -s scripts/launcher "$launcher"; then
+  if [[ -L "$launcher" ]] || { ! cmp -s scripts/launcher "$launcher" && [[ $(sha256sum "$launcher" | cut -d " " -f1) != be5e611067b7af1777649d47a8a6cea3b3effd30d47d9b627c7261a0f66a56ff ]]; }; then
     echo "Refusing to overwrite $launcher" >&2
     exit 1
   fi
@@ -29,6 +29,7 @@ if [[ -f $bin && -f SHA256SUMS ]]; then
 else
  CGO_ENABLED=0 go build -mod=vendor -trimpath -o "$bin" ./cmd/autodeploy
 fi
+if (( EUID == 0 )); then exec bash scripts/system-install.sh "$bin"; fi
 if [[ $(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null || true) != yes ]]; then
  echo "Enabling this user's services after logout and reboot"
  sudo loginctl enable-linger "$(id -un)"

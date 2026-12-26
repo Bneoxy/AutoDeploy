@@ -31,3 +31,7 @@ docker ps -a --filter label=com.docker.compose.project=demo
 ## Upgrade and removal
 
 Wait for deployments to finish. Use the [install or uninstall commands](../README.md#uninstall) as the same VPS user who installed AutoDeploy.
+
+## Installed as root?
+
+Use `autodeploy` from the root account. For system-wide logs run `journalctl -u autodeploy-system.service -n 80 --no-pager`. The timer is `autodeploy-system.timer`. The service account stores its projects under `/var/lib/autodeploy/.local/share/autodeploy`. Installations under other users keep separate project lists.

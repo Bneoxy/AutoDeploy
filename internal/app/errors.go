@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -63,5 +64,9 @@ func (p Project) diagnose(stage string, failure any) string {
 		"Startup":   "Check port conflicts and container health.",
 		"Recheck":   "Check GitHub connectivity and CI.",
 	}[stage]
-	return fmt.Sprintf("%s failed for %s: %v\n%s\nHistory: autodeploy history %s\nBackground logs: journalctl --user -u autodeploy.service -n 80 --no-pager", stage, p.Name, failure, tip, p.Name)
+	logs := "journalctl --user -u autodeploy.service -n 80 --no-pager"
+	if os.Getenv("HOME") == "/var/lib/autodeploy" {
+		logs = "journalctl -u autodeploy-system.service -n 80 --no-pager"
+	}
+	return fmt.Sprintf("%s failed for %s: %v\n%s\nHistory: autodeploy history %s\nBackground logs: %s", stage, p.Name, failure, tip, p.Name, logs)
 }

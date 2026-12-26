@@ -13,6 +13,13 @@ jobs:
           cache: false
       - run: go test -mod=vendor ./...
       - run: bash scripts/build.sh
+      - name: Smoke test root installation on the disposable runner
+        run: |
+          sudo bash scripts/install.sh
+          sudo /usr/local/bin/autodeploy list
+          sudo systemctl is-active autodeploy-system.timer
+          sudo systemctl start autodeploy-system.service
+          sudo bash scripts/uninstall.sh
       - run: go vet -mod=vendor ./...
       - run: AUTODEPLOY_TEST_DOCKER=1 go test -mod=vendor -timeout 9m -v -run TestDockerGenerated ./internal/app
       - run: for script in install.sh scripts/*.sh; do bash -n "$script"; done
