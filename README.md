@@ -1,6 +1,8 @@
 # AutoDeploy
 
 Connect a GitHub branch to your VPS. AutoDeploy checks for new commits every 60 seconds by default, builds your app with Docker and updates the running containers.
+Generated Next.js and Vite builds require `package-lock.json`. AutoDeploy runs `npm ci` and leaves dependency updates to your project. Custom Dockerfiles control their own installs.
+
 
 [Install](#install-or-update) · [Deploy](#deploy-a-site) · [Menu](#menu-options) · [Uninstall](#uninstall)
 
@@ -9,7 +11,7 @@ Connect a GitHub branch to your VPS. AutoDeploy checks for new commits every 60 
 SSH into your Linux VPS as **root** or **any regular user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.5/install.sh | bash -s -- v0.4.5 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.6/install.sh | bash -s -- v0.4.6 --menu
 ```
 
 The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.

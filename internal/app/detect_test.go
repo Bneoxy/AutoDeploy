@@ -64,6 +64,7 @@ func TestDockerGenerated(t *testing.T) {
 			src := p.release(sha) + "/src"
 			check(os.MkdirAll(src+"/pages", 0700))
 			save(src+"/package.json", tc.manifest)
+			run(src, nil, true, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund")
 			save(src+"/index.html", "<h1>Autodeploy fixture</h1>")
 			save(src+"/pages/index.js", "export default function Page(){return <h1>Autodeploy fixture</h1>}")
 			defer func() {
@@ -81,5 +82,18 @@ func TestDockerGenerated(t *testing.T) {
 				t.Fatal("unexpected response")
 			}
 		})
+	}
+}
+
+func TestFrozenInstall(t *testing.T) {
+	dir := t.TempDir()
+	save(dir+"/package.json", `{"scripts":{"build":"vite build"},"dependencies":{"vite":"^7"}}`)
+	if attempt(func() { recipe(dir) }) == nil {
+		t.Fatal("accepted missing lockfile")
+	}
+	save(dir+"/package-lock.json", "{}")
+	body, _ := recipe(dir)
+	if strings.Contains(body, "npm install") || !strings.Contains(body, "RUN npm ci ") {
+		t.Fatal(body)
 	}
 }
