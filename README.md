@@ -11,7 +11,7 @@ Generated Next.js and Vite builds require `package-lock.json`. AutoDeploy restor
 SSH into your Linux VPS as **root** or **any regular user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.12/install.sh | bash -s -- v0.4.12 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.13/install.sh | bash -s -- v0.4.13 --menu
 ```
 
 The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
@@ -29,13 +29,15 @@ autodeploy
 1. Choose **1 — Add project**.
 2. Paste your GitHub repository URL.
 3. Press **Enter** for the suggested branch, or type another branch.
+4. Enter a VPS port or press **Enter** to accept the default.
 
 ```text
-1/2  GitHub repository [] https://github.com/your-account/my-site
-2/2  Branch [main]
+1/3  GitHub repository [] https://github.com/your-account/my-site
+2/3  Branch [main]
+3/3  VPS port [18081]
 ```
 
-**Submitting the branch starts deployment.** Only connect code you trust with Docker access. A private repo also needs a [read-only token](docs/operations.md#private-repositories).
+**Submitting the port starts deployment.** Only connect code you trust with Docker access. A private repo also needs a [read-only token](docs/operations.md#private-repositories).
 
 After the checks pass, AutoDeploy prints the address. For example:
 
@@ -50,11 +52,20 @@ Open the URL printed for **your** server. To see it again, run `autodeploy list`
 
 Push a change to the selected branch to update the site. If AutoDeploy detected `ci.yml` or `ci.yaml` at setup, it waits for that commit to pass GitHub Actions. Otherwise it deploys without a CI check.
 
+## Multiple projects
+
+Choose **1** again for each site. For example, use port 18081 for the storefront and 18082 for the dashboard. Generated sites suggest a free port. Repeated project names get a suffix such as `store-2`. Each project tracks its own branch and releases.
+
+For existing Compose files, Enter keeps the original port mappings. A custom port replaces a single TCP mapping and preserves its bind address. Use the original mappings for multi-port stacks. A custom mapping requires Compose support for `!override`.
+
+Choose **P** to see projects and ports. Select a project and type its name to remove it. Enter cancels. You can also run `autodeploy delete NAME`. Removal stops monitoring, removes owned containers and frees their ports. Files stored only in containers are lost. Volumes, images and archived files including credentials remain. Revoke unused tokens. The older `remove` command only archives a paused project and leaves containers running.
+
 ## Menu options
 
 | Key | Option | What it does |
 |---|---|---|
-| 1 | Add project | Deploy using the repository and branch. |
+| 1 | Add project | Enter the repository, branch and VPS port. |
+| P | Projects and ports | View ports and remove a selected project. |
 | 2 | Advanced setup | Choose files, CI, health checks, backups and rollback for a new project. |
 | 3 | Check GitHub | Show the latest commit and whether it can deploy. |
 | 4 | Deploy | Check for an eligible update now. |

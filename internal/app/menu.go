@@ -19,13 +19,13 @@ func menu() {
 			if d.IsDir() && identifier.MatchString(d.Name()) && exists(project(d.Name()).file("config.yml")) {
 				p := project(d.Name())
 				projects = append(projects, p)
-				fmt.Printf("  %d. ", len(projects))
-				p.action("status")
+				fmt.Printf("  %d. %s\n", len(projects), p.summary())
 			}
 		}
 		fmt.Println("1 Add project    2 Advanced setup    3 Check GitHub   4 Deploy")
 		fmt.Println("5 History        6 Pause             7 Resume         8 Retry")
 		fmt.Println("9 Rollback       T Replace token     U Uninstall      0 Exit")
+		fmt.Println("P Projects and ports / Remove project")
 		choice := strings.ToLower(ask("Action", "0"))
 		// The installing user's launcher confirms and performs removal.
 		if choice == "u" || choice == "uninstall" {
@@ -35,6 +35,10 @@ func menu() {
 			return
 		}
 		err := attempt(func() {
+			if choice == "p" {
+				manageProjects(projects)
+				return
+			}
 			if choice == "1" || choice == "2" {
 				setup(Project{}, choice == "2")
 				return

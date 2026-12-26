@@ -44,6 +44,9 @@ func (p Project) compose(sha string, pinned bool, show bool, args ...string) str
 	a := []string{"docker", "compose", "-p", p.Name, "-f", compose}
 	if pinned {
 		a = append(a, "-f", dir+"/images.json")
+		if p.Source == "" && p.Port > 0 {
+			a = append(a, "-f", dir+"/port.yaml")
+		}
 	}
 	if p.Env != "" {
 		a = append(a, "--env-file", p.Env)
@@ -64,10 +67,18 @@ func (p Project) prepare(sha string) {
 			Image    string
 			Build    any
 			Profiles []string
+			Ports    []map[string]any
 		}
 	}
 	check(json.Unmarshal([]byte(p.compose(sha, false, false, "config", "--format", "json")), &cfg))
 	must(len(cfg.Services) > 0, "no services")
+	if p.Source == "" && p.Port > 0 {
+		ports := map[string][]map[string]any{}
+		for name, s := range cfg.Services {
+			ports[name] = s.Ports
+		}
+		save(p.release(sha)+"/port.yaml", portOverride(ports, p.Port))
+	}
 	pins := map[string]map[string]any{}
 	owner := read(p.file("owner"))
 	if owner == "" {

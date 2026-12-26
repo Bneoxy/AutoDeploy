@@ -134,17 +134,17 @@ func (p *Project) confirm() {
 func add(p Project) { setup(p, false) }
 func setup(p Project, advanced bool) {
 	fmt.Println("AutoDeploy  /  Add trusted repository")
-	fmt.Println("Submitting the branch enables automatic deployment. Trusted code has Docker access.")
+	fmt.Println("Submitting the port enables automatic deployment. Trusted code has Docker access.")
 	fmt.Println("Generated sites publish HTTP on this server. Press Ctrl+C to cancel.")
 	for {
-		p.Repo = repoName(ask("1/2  GitHub repository", ""))
+		p.Repo = repoName(ask("1/3  GitHub repository", ""))
 		if repoPattern.MatchString(p.Repo) {
 			break
 		}
 		fmt.Println("Example: Bneoxy/AutoDeploy")
 	}
 	if p.Name == "" {
-		p.Name = defaultName(p.Repo)
+		p.Name = nextName(defaultName(p.Repo))
 	}
 	dest := project(p.Name).Dir
 	must(!exists(dest), "project exists. Use autodeploy add NAME with a unique name")
@@ -154,7 +154,7 @@ func setup(p Project, advanced bool) {
 	p.Dir = tmp
 	branch := p.discover()
 	for {
-		p.Branch = ask("2/2  Branch", branch)
+		p.Branch = ask("2/3  Branch", branch)
 		if !strings.HasPrefix(p.Branch, "-") && attempt(func() { p.tip() }) == nil {
 			break
 		}
@@ -163,6 +163,7 @@ func setup(p Project, advanced bool) {
 	files := p.paths()
 	if !advanced {
 		p.auto(files)
+		p.choosePort()
 	} else {
 		choices := composeChoices(files)
 		def := ""
@@ -183,6 +184,7 @@ func setup(p Project, advanced bool) {
 				p.Compose = "generated.json"
 				p.Bind = serverIP()
 				p.Port = availablePort(p.Bind)
+				p.choosePort()
 				break
 			}
 			if n, e := strconv.Atoi(p.Compose); e == nil && n > 0 && n <= len(choices) {
@@ -230,8 +232,52 @@ func setup(p Project, advanced bool) {
 	check(e)
 	save(p.file("config.yml"), string(b))
 
-	check(os.Rename(tmp, dest))
+	func() {
+		guard := lock(filepath.Join(root, ".registration.lock"))
+		defer guard.Close()
+		must(!exists(dest), "Project name just taken. Add again.")
+		if p.Port != 0 {
+			must(portFree(p.Bind, p.Port, reservedPorts()), "Port just taken. Add again with another port.")
+		}
+		check(os.Rename(tmp, dest))
+	}()
 	fmt.Println("Registered", p.Name)
 	project(p.Name).action("deploy")
 
+}
+
+func nextName(base string) string {
+	name := base
+	for i := 2; exists(project(name).Dir); i++ {
+		suffix := "-" + strconv.Itoa(i)
+		name = base[:min(len(base), 48-len(suffix))] + suffix
+	}
+	return name
+}
+
+func (p *Project) choosePort() {
+	def := strconv.Itoa(p.Port)
+	if p.Source == "" {
+		fmt.Println("Enter keeps Compose ports. A custom port requires one published TCP mapping.")
+		def = "compose"
+	} else if p.Port == 0 {
+		def = ""
+	}
+	for {
+		value := ask("3/3  VPS port", def)
+		if p.Source == "" && value == "compose" {
+			return
+		}
+		n, e := strconv.Atoi(value)
+		if e != nil || n < 1 || n > 65535 {
+			fmt.Println("Enter a port from 1 to 65535.")
+			continue
+		}
+		if !portFree(p.Bind, n, reservedPorts()) {
+			fmt.Printf("Port %d is reserved or unavailable. Choose another.\n", n)
+			continue
+		}
+		p.Port = n
+		return
+	}
 }

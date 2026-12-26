@@ -72,7 +72,7 @@ func serverIP() string {
 	}
 	panic("Cannot determine a server IPv4 address. Configure networking or use an explicit Compose file.")
 }
-func availablePort(ip string) int {
+func reservedPorts() map[int]bool {
 	entries, e := os.ReadDir(root)
 	check(e)
 	used := map[int]bool{}
@@ -87,17 +87,27 @@ func availablePort(ip string) int {
 			}
 		}
 	}
-	for port := 18081; port <= 18999; port++ {
-		if used[port] {
-			continue
-		}
-		l, e := net.Listen("tcp4", fmt.Sprintf("%s:%d", ip, port))
-		if e == nil {
-			l.Close()
-			return port
+	return used
+}
+func portFree(ip string, n int, used map[int]bool) bool {
+	if n < 1 || n > 65535 || used[n] {
+		return false
+	}
+	l, e := net.Listen("tcp4", fmt.Sprintf("%s:%d", ip, n))
+	if e != nil {
+		return false
+	}
+	l.Close()
+	return true
+}
+func availablePort(ip string) int {
+	used := reservedPorts()
+	for n := 18081; n <= 65535; n++ {
+		if portFree(ip, n, used) {
+			return n
 		}
 	}
-	panic("No available web port in 18081-18999")
+	return 0
 }
 func (p Project) address() string { return fmt.Sprintf("http://%s:%d/", p.Bind, p.Port) }
 func directory(src, dir string) string {

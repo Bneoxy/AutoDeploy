@@ -34,6 +34,9 @@ func (p Project) action(cmd string) {
 	l := lock(p.file("lock"))
 	defer l.Close()
 	switch cmd {
+	case "delete":
+		p.deleteProject()
+		return
 	case "pause":
 		save(p.file("paused"), "manual")
 		return
@@ -144,7 +147,7 @@ func Main() {
 		return
 	}
 	if len(a) != 3 {
-		fmt.Println("autodeploy list | add/check/status/deploy/history/pause/resume/retry/rollback/token/remove NAME")
+		fmt.Println("autodeploy list | add/check/status/deploy/history/pause/resume/retry/rollback/token/remove/delete NAME")
 		return
 	}
 	project(a[2]).action(a[1])
