@@ -2,6 +2,7 @@ package app
 
 import (
 	_ "embed"
+	"encoding/base64"
 	"fmt"
 	"os"
 	"os/exec"
@@ -24,6 +25,9 @@ func banner() {
 	if b, e := size.Output(); e == nil {
 		fmt.Sscan(string(b), &h, &w)
 	}
+	if h >= 23 && w >= 38 && showImage() {
+		return
+	}
 	if w < 47 {
 		return
 	}
@@ -36,4 +40,55 @@ func banner() {
 	} else {
 		fmt.Print(art)
 	}
+}
+
+//go:embed portrait.png.b64
+var pngData string
+
+//go:embed portrait.six.b64
+var sixData string
+
+func showImage() bool {
+	info, err := os.Stdout.Stat()
+	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
+		return false
+	}
+	mode := os.Getenv("AUTODEPLOY_IMAGE")
+	if mode == "" {
+		if os.Getenv("TMUX") != "" || os.Getenv("STY") != "" {
+			return false
+		}
+		switch {
+		case os.Getenv("TERM") == "xterm-kitty":
+			mode = "kitty"
+		case os.Getenv("TERM_PROGRAM") == "iTerm.app" || os.Getenv("TERM_PROGRAM") == "WezTerm":
+			mode = "iterm"
+		}
+	}
+	switch mode {
+	case "kitty":
+		prefix := "a=T,f=100,q=2,r=14,"
+		for data := pngData; len(data) > 0; {
+			n := min(4096, len(data))
+			more := 0
+			if len(data) > n {
+				more = 1
+			}
+			fmt.Printf("\033_G%sm=%d;%s\033\\", prefix, more, data[:n])
+			prefix = ""
+			data = data[n:]
+		}
+	case "iterm":
+		fmt.Printf("\033]1337;File=inline=1;height=14;preserveAspectRatio=1:%s\a", pngData)
+	case "sixel":
+		b, e := base64.StdEncoding.DecodeString(sixData)
+		if e != nil {
+			return false
+		}
+		fmt.Print(string(b))
+	default:
+		return false
+	}
+	fmt.Print("\r\n")
+	return true
 }
