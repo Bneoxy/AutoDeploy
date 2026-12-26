@@ -100,6 +100,10 @@ func Main() {
 	}()
 	check(os.MkdirAll(root, 0700))
 	a := os.Args
+	if len(a) == 2 && a[1] == "add" {
+		add(Project{})
+		return
+	}
 	if len(a) == 2 && (a[1] == "tick" || a[1] == "list") {
 		entries, e := os.ReadDir(root)
 		check(e)

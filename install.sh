@@ -2,7 +2,7 @@
 # Bootstrap a tagged AutoDeploy release from GitHub.
 set -euo pipefail
 umask 077
-version=${1:-v0.2.0}
+version=${1:-v0.3.0}
 [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected vMAJOR.MINOR.PATCH" >&2; exit 2; }
 [[ $(uname -s) == Linux ]] || { echo 'Linux required' >&2; exit 1; }
 case "$(uname -m)" in
@@ -23,3 +23,6 @@ digest=$(awk 'NR==1 {print $1}' "$asset.sha256")
 printf '%s  %s\n' "$digest" "$asset" | sha256sum -c -
 tar -xzf "$asset" --no-same-owner
 bash scripts/install.sh
+if [[ ${2:-} == --setup ]]; then
+  "$HOME/.local/bin/autodeploy" add </dev/tty
+fi

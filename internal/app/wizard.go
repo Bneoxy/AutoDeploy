@@ -6,6 +6,9 @@ import (
 	"gopkg.in/yaml.v3"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -21,7 +24,7 @@ func ask(label, def string) string {
 	}
 	return strings.TrimSpace(v)
 }
-func yes(label string) bool { return strings.EqualFold(ask(label, "no"), "yes") }
+func yes(label string) bool { v := strings.ToLower(ask(label, "no")); return v == "yes" || v == "y" }
 func token() string {
 	stty := func(arg string) { cmd := exec.Command("stty", arg); cmd.Stdin = os.Stdin; check(cmd.Run()) }
 	stty("-echo")
@@ -29,38 +32,183 @@ func token() string {
 	defer fmt.Println()
 	return ask("Fine-grained GitHub token (blank for public)", "")
 }
+
+func repoName(s string) string {
+	s = strings.TrimSuffix(strings.TrimSpace(s), "/")
+	for _, prefix := range []string{"https://github.com/", "git@github.com:"} {
+		s = strings.TrimPrefix(s, prefix)
+	}
+	return strings.TrimSuffix(s, ".git")
+}
+func defaultName(repo string) string {
+	name := regexp.MustCompile("[^a-z0-9_-]+").ReplaceAllString(strings.ToLower(filepath.Base(repo)), "-")
+	name = strings.TrimLeft(name, "-_")
+	if len(name) > 48 {
+		name = name[:48]
+	}
+	return name
+}
+
+// Query HEAD before asking for a branch. Public projects need no credential.
+func (p Project) discover() string {
+	var refs string
+	lookup := func() { refs = p.git("ls-remote", "--symref", p.remote(), "HEAD") }
+	if attempt(lookup) != nil {
+		fmt.Println("Could not read the public repository. For a private repo, provide a read-only token. Enter cancels.")
+		t := token()
+		must(t != "", "check the repository URL or network and retry")
+		save(p.file("token"), t)
+		lookup()
+	}
+	f := strings.Fields(refs)
+	if len(f) > 2 && f[0] == "ref:" {
+		return strings.TrimPrefix(f[1], "refs/heads/")
+	}
+	return "main"
+}
+func (p Project) paths() map[string]bool {
+	// Only fetch the commit and tree. Do not execute or check out application code here.
+	p.git("clone", "--quiet", "--no-tags", "--filter=blob:none", "--no-checkout", "--single-branch", "--depth=1", "--branch", p.Branch, "--", p.remote(), "inspect")
+	defer os.RemoveAll(p.file("inspect"))
+	files := map[string]bool{}
+	for _, line := range strings.Split(p.git("-C", "inspect", "ls-tree", "-r", "HEAD"), "\n") {
+		meta, name, ok := strings.Cut(line, "\t")
+		if ok && strings.HasPrefix(meta, "100") {
+			files[name] = true
+		}
+	}
+	return files
+}
+func composeChoices(files map[string]bool) []string {
+	var choices []string
+	for path := range files {
+		name := strings.ToLower(filepath.Base(path))
+		if (strings.HasPrefix(name, "compose.") || strings.HasPrefix(name, "docker-compose.") || strings.HasPrefix(name, "docker-compose-")) && (strings.HasSuffix(name, ".yml") || strings.HasSuffix(name, ".yaml")) {
+			choices = append(choices, path)
+		}
+	}
+	sort.Strings(choices)
+	return choices
+}
+func (p *Project) advanced() {
+	p.Workflow = ask("Required push workflow (none to disable)", p.Workflow)
+	if strings.EqualFold(p.Workflow, "none") {
+		p.Workflow = ""
+	}
+	p.Health = ask("HTTP health URL (optional)", p.Health)
+	for {
+		n, e := strconv.Atoi(ask("Poll interval in seconds", strconv.Itoa(p.Interval)))
+		if e == nil && n >= 60 {
+			p.Interval = n
+			break
+		}
+		fmt.Println("Enter at least 60 seconds.")
+	}
+	p.Backup = ask("Backup command (optional)", p.Backup)
+	p.Migrate = ask("Migration command (optional)", p.Migrate)
+	p.Rollback = yes("Restore previous containers on failure? Only for compatible schemas")
+	if yes("Set or replace the GitHub token?") {
+		save(p.file("token"), token())
+	}
+}
+func (p *Project) confirm() {
+	for {
+		ci := p.Workflow
+		if ci == "" {
+			ci = "off"
+		}
+		fmt.Printf("\n%s  |  %s @ %s  |  %s\nCI: %s  |  Poll: %ds  |  Rollback: %t\n", p.Name, p.Repo, p.Branch, p.Compose, ci, p.Interval, p.Rollback)
+		fmt.Println("Only enable trusted code. The next eligible commit can control this Docker host.")
+		switch strings.ToLower(ask("Enable? (y)es / (a)dvanced / (n)o", "n")) {
+		case "yes", "y":
+			return
+		case "advanced", "a":
+			p.advanced()
+		case "no", "n":
+			panic("cancelled")
+		default:
+			fmt.Println("Use y, a or n.")
+		}
+	}
+}
 func add(p Project) {
-	must(!exists(p.Dir), "project exists")
+	fmt.Println("AutoDeploy  /  Quick setup")
+	for {
+		p.Repo = repoName(ask("1/4  GitHub repository", ""))
+		if repoPattern.MatchString(p.Repo) {
+			break
+		}
+		fmt.Println("Example: Bneoxy/AutoDeploy")
+	}
+	if p.Name == "" {
+		p.Name = defaultName(p.Repo)
+	}
+	dest := project(p.Name).Dir
+	must(!exists(dest), "project exists. Use autodeploy add NAME with a unique name")
 	tmp, e := os.MkdirTemp(root, ".setup-")
 	check(e)
 	defer os.RemoveAll(tmp)
-	dest := p.Dir
 	p.Dir = tmp
-	p.Repo = strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(ask("GitHub owner/repo or HTTPS URL", ""), "https://github.com/"), "/"), ".git")
-	p.Branch = ask("Branch", "main")
-	p.Compose = ask("Compose path in repo", "compose.yml")
-	p.Env = ask("Absolute env file outside release (optional)", "")
-	p.Workflow = ask("Required push workflow (type none to skip)", "ci.yml")
-	if p.Workflow == "none" {
-		p.Workflow = ""
+	branch := p.discover()
+	for {
+		p.Branch = ask("2/4  Branch", branch)
+		if !strings.HasPrefix(p.Branch, "-") && attempt(func() { p.tip() }) == nil {
+			break
+		}
+		fmt.Println("Branch unavailable. Try " + branch + " or press Ctrl+C to cancel.")
 	}
-	p.Health = ask("HTTP health URL returning 2xx (optional)", "")
-	p.Interval, e = strconv.Atoi(ask("Poll interval seconds", "60"))
-	check(e)
-	p.Backup = ask("Backup shell command before update (optional)", "")
-	p.Migrate = ask("Migration shell command before update (optional)", "")
-	p.Rollback = yes("Auto-restore last healthy containers on failed update? Only for compatible schemas. Type yes")
-	p.validate()
-	save(p.file("token"), token())
-	sha := p.tip()
-	fmt.Println("Remote", sha, "CI eligible", p.ci(sha))
+	files := p.paths()
+	choices := composeChoices(files)
+	def := ""
+	if len(choices) == 1 {
+		def = choices[0]
+	} else if len(choices) > 1 {
+		for i, c := range choices {
+			fmt.Printf("  %d. %s\n", i+1, c)
+		}
+		fmt.Println("Enter the number or path of the intended Compose file.")
+	}
+	for {
+		p.Compose = filepath.Clean(ask("3/4  Compose path", def))
+		if n, e := strconv.Atoi(p.Compose); e == nil && n > 0 && n <= len(choices) {
+			p.Compose = choices[n-1]
+		}
+		if files[p.Compose] && filepath.IsLocal(p.Compose) {
+			break
+		}
+		fmt.Println("File missing from this branch. Enter its repository path.")
+	}
+	for {
+		p.Env = ask("4/4  Environment file on VPS (Enter to skip)", "")
+		if p.Env == "" {
+			break
+		}
+		if strings.HasPrefix(p.Env, "~/") {
+			p.Env = filepath.Join(home, p.Env[2:])
+		}
+		st, err := os.Stat(p.Env)
+		if filepath.IsAbs(p.Env) && err == nil && st.Mode().IsRegular() {
+			break
+		}
+		fmt.Println("Enter an existing absolute path or ~/filename.")
+	}
+	p.Interval = 60
+	for _, w := range []string{"ci.yml", "ci.yaml"} {
+		if files[".github/workflows/"+w] {
+			p.Workflow = w
+			break
+		}
+	}
 	run("", nil, false, "docker", "compose", "version")
-	must(run("", nil, false, "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+p.Name) == "", "Compose project already exists. Choose a new isolated stack or plan a manual migration.")
-	fmt.Println("This grants trusted branch code access to this Docker host. First deployment starts on the next timer tick when eligible.")
-	must(yes("Enable automatic deployment? Type yes"), "cancelled")
+	must(run("", nil, false, "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+p.Name) == "", "existing Docker project, automatic takeover refused")
+	p.confirm()
+	p.validate()
+	if p.Workflow != "" && !p.ci(p.tip()) {
+		fmt.Println("Waiting for successful push CI.")
+	}
 	b, e := yaml.Marshal(p.Config)
 	check(e)
 	save(p.file("config.yml"), string(b))
 	check(os.Rename(tmp, dest))
-	fmt.Println("Enabled", p.Name)
+	fmt.Printf("Enabled %s. Check with ~/.local/bin/autodeploy status %s\n", p.Name, p.Name)
 }

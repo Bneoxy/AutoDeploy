@@ -120,6 +120,8 @@ For the shop example validate with `docker compose -f ops/compose.production.yml
 
 Run `~/.local/bin/autodeploy add myshop` on the VPS. The registration name becomes the Compose project name. Use a unique name for a new stack.
 
+The first four fields are the quick setup. Type **a** at the confirmation to see the rest.
+
 | Wizard field | Single site | Shop |
 |---|---|---|
 | Repository | your-account/my-site | your-account/my-shop |
