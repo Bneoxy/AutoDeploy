@@ -11,10 +11,10 @@ Generated Next.js and Vite builds require `package-lock.json`. AutoDeploy restor
 SSH into your Linux VPS as **root** or **any regular user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.15/install.sh | bash -s -- v0.4.15 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/main/install.sh | bash -s -- --menu
 ```
 
-The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
+Use this same command for updates. It downloads the latest published GitHub release, verifies the archive checksum and opens the menu. To pin a release, insert its tag before `--menu`. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
 
 Use the same account for upgrades. Each user has separate projects. A root install runs deployments as `autodeploy-svc` with Docker access, which is root-equivalent. It does not import projects registered under a different user.
 
