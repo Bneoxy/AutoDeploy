@@ -188,19 +188,19 @@ func dockerfile(dir, target string) (string, int) {
 }
 func generatedFile(dir, target string) (string, int) {
 	body, port := recipe(dir)
-	save(target, body)
+	writeGenerated(target, body)
 	exclusions := ""
 	if regular(filepath.Join(dir, ".dockerignore")) {
 		exclusions = read(filepath.Join(dir, ".dockerignore")) + "\n"
 	}
-	save(target+".dockerignore", exclusions+ignore)
+	writeGenerated(target+".dockerignore", exclusions+ignore)
 	return target, port
 }
 func (p Project) generate(sha string) {
 	release := p.release(sha)
 	src := release + "/src"
 	dir := directory(src, filepath.Join(src, p.Source))
-	file, port := dockerfile(dir, release+"/AutoDeploy.Dockerfile")
+	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.Dockerfile"))
 	service := map[string]any{"build": map[string]string{"context": dir, "dockerfile": file}, "restart": "unless-stopped", "ports": []string{fmt.Sprintf("%s:%d:%d", p.Bind, p.Port, port)}}
 	if p.Env != "" {
 		service["env_file"] = []string{p.Env}
@@ -208,4 +208,12 @@ func (p Project) generate(sha string) {
 	data, e := json.Marshal(map[string]any{"services": map[string]any{"web": service}})
 	check(e)
 	save(release+"/generated.json", string(data))
+}
+
+func writeGenerated(path, body string) {
+	if regular(path) {
+		must(read(path) == strings.TrimSpace(body), "AutoDeploy build filename already exists. Supply an explicit Dockerfile.")
+		return
+	}
+	save(path, body)
 }

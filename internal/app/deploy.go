@@ -94,7 +94,7 @@ func (p Project) prepare(sha string) {
 				}
 				if !exists(file) {
 					dir := directory(p.release(sha)+"/src", context)
-					df, _ := generatedFile(dir, p.release(sha)+"/"+fmt.Sprintf("%x", name)+".Dockerfile")
+					df, _ := generatedFile(dir, filepath.Join(dir, "AutoDeploy.Dockerfile"))
 					pins[name]["build"] = map[string]string{"dockerfile": df}
 				}
 			}
