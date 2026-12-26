@@ -1,6 +1,7 @@
 package app
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -36,7 +37,11 @@ func (p Project) environment(sha string) []string {
 }
 func (p Project) compose(sha string, pinned bool, show bool, args ...string) string {
 	dir := p.release(sha)
-	a := []string{"docker", "compose", "-p", p.Name, "-f", p.Compose}
+	compose := p.Compose
+	if p.Source != "" {
+		compose = dir + "/generated.json"
+	}
+	a := []string{"docker", "compose", "-p", p.Name, "-f", compose}
 	if pinned {
 		a = append(a, "-f", dir+"/images.json")
 	}
@@ -51,6 +56,9 @@ func (p Project) hook(sha, cmd string) {
 	}
 }
 func (p Project) prepare(sha string) {
+	if p.Source != "" {
+		p.generate(sha)
+	}
 	var cfg struct {
 		Services map[string]struct {
 			Image    string
@@ -60,12 +68,37 @@ func (p Project) prepare(sha string) {
 	}
 	check(json.Unmarshal([]byte(p.compose(sha, false, false, "config", "--format", "json")), &cfg))
 	must(len(cfg.Services) > 0, "no services")
-	pins := map[string]map[string]string{}
+	pins := map[string]map[string]any{}
+	owner := read(p.file("owner"))
+	if owner == "" {
+		var b [16]byte
+		_, e := rand.Read(b[:])
+		check(e)
+		owner = fmt.Sprintf("%x", b)
+		save(p.file("owner"), owner)
+	}
 	for name, s := range cfg.Services {
 		must(len(s.Profiles) == 0, "profiles unsupported")
 		image := "autodeploy-local/" + p.Name + ":" + sha + "-" + fmt.Sprintf("%x", []byte(name))
 		must(len(strings.Split(image, ":")[1]) <= 128, "service name too long")
-		pins[name] = map[string]string{"image": image, "pull_policy": "never"}
+		pins[name] = map[string]any{"image": image, "pull_policy": "never", "labels": map[string]string{"io.autodeploy.owner": owner}}
+		if build, ok := s.Build.(map[string]any); ok && build["dockerfile_inline"] == nil && p.Source == "" {
+			context, _ := build["context"].(string)
+			if filepath.IsAbs(context) {
+				file, _ := build["dockerfile"].(string)
+				if file == "" {
+					file = "Dockerfile"
+				}
+				if !filepath.IsAbs(file) {
+					file = filepath.Join(context, file)
+				}
+				if !exists(file) {
+					dir := directory(p.release(sha)+"/src", context)
+					df, _ := generatedFile(dir, p.release(sha)+"/"+fmt.Sprintf("%x", name)+".Dockerfile")
+					pins[name]["build"] = map[string]string{"dockerfile": df}
+				}
+			}
+		}
 		if s.Build == nil {
 			must(s.Image != "", "missing service image")
 			p.compose(sha, false, true, "pull", name)
@@ -80,6 +113,9 @@ func (p Project) prepare(sha string) {
 }
 func (p Project) up(sha string) {
 	p.compose(sha, true, true, "up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "180", "--remove-orphans")
+	if p.Source != "" && p.Health == "" {
+		p.Health = p.address()
+	}
 	if p.Health == "" {
 		return
 	}
@@ -127,7 +163,10 @@ func (p Project) deploy(sha string) {
 		p.prepare(sha)
 		must(p.tip() == sha && p.ci(sha), "release superseded")
 		if old == "" {
-			must(run("", nil, false, "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+p.Name) == "", "existing containers require review")
+			for _, id := range strings.Fields(run("", nil, false, "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+p.Name)) {
+				actual := run("", nil, false, "docker", "inspect", "--format", `{{index .Config.Labels "io.autodeploy.owner"}}`, id)
+				must(actual != "" && actual == read(p.file("owner")), "existing containers require review")
+			}
 		}
 		p.hook(sha, p.Backup)
 		p.hook(sha, p.Migrate)

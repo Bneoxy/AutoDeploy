@@ -18,6 +18,9 @@ func (p Project) action(cmd string) {
 	}
 	must(exists(p.file("config.yml")), "unknown project")
 	if cmd == "status" {
+		if addr := read(p.file("address")); addr != "" {
+			fmt.Println(p.Name, addr)
+		}
 		fmt.Printf("%s live=%s previous=%s paused=%t pending=%s\n", p.Name, read(p.file("live")), read(p.file("previous")), exists(p.file("paused")), read(p.file("pending")))
 		return
 	}
@@ -100,6 +103,14 @@ func Main() {
 	}()
 	check(os.MkdirAll(root, 0700))
 	a := os.Args
+	if len(a) == 1 || len(a) == 2 && a[1] == "menu" {
+		menu()
+		return
+	}
+	if len(a) == 2 && a[1] == "advanced" {
+		setup(Project{}, true)
+		return
+	}
 	if len(a) == 2 && a[1] == "add" {
 		add(Project{})
 		return

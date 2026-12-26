@@ -1,6 +1,8 @@
 # Prepare your application for AutoDeploy
 
-AutoDeploy runs on the VPS and clones your GitHub repository. Keep your existing application layout. You supply one Compose file that describes every service you want AutoDeploy to manage. No AutoDeploy source code or agent belongs in your app.
+For quick setup, use the menu's **Add project**. Enter the GitHub repository and branch. No Docker files are required for standard npm Vite or Next.js applications. Commit package.json, package-lock.json and application sources. Vite needs a build script producing dist. Next.js needs build and next start scripts. AutoDeploy generates the Dockerfile and Compose configuration on the VPS.
+
+The following guide covers explicit Compose setups. Choose **Advanced setup** when you need custom configuration or persistent data.
 
 ## 1. Choose a layout
 
@@ -118,9 +120,9 @@ For the shop example validate with `docker compose -f ops/compose.production.yml
 
 ## 4. Register your repository
 
-Run `~/.local/bin/autodeploy add myshop` on the VPS. The registration name becomes the Compose project name. Use a unique name for a new stack.
+Run `~/.local/bin/autodeploy advanced` on the VPS. The registration name becomes the Compose project name. Use a unique name for a new stack.
 
-The first four fields are the quick setup. Type **a** at the confirmation to see the rest.
+In Advanced setup enter the Compose and environment paths. Type **a** at the confirmation to customize other options.
 
 | Wizard field | Single site | Shop |
 |---|---|---|

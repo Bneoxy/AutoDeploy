@@ -1,76 +1,60 @@
 # AutoDeploy
 
-AutoDeploy watches a GitHub branch and runs a Docker Compose application on your Linux server. It checks the commit against a GitHub Actions workflow, builds the release, runs your optional backup and migration commands, and verifies the updated containers. The server initiates the connection. No inbound deployment webhook is needed.
+Deploy a trusted GitHub project on a Linux VPS. Enter **repository** and **branch**. AutoDeploy detects the project, builds it with Docker Compose and watches for new commits.
 
-**Preview v0.3.0** • Linux amd64 and arm64 • GitHub.com • Docker Compose • systemd
+## Install and open the menu
 
-Start with a new test stack. AutoDeploy refuses to take over an existing Compose project. Application rollback cannot undo a database migration.
-
-## Install and connect a repository
-
-SSH into your Linux VPS as a non-root user with Docker access. Run this one Bash command to install or upgrade and open the wizard.
+SSH as a dedicated non-root deployment user with sudo. Review [the installer](install.sh) and [host setup](scripts/dependencies.sh) before running them.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.3.0/install.sh | bash -s -- v0.3.0 --setup
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.0/install.sh | bash -s -- v0.4.0 --menu
 ```
 
-Already installed v0.3.0? Run `~/.local/bin/autodeploy add`. To install without registering a project, omit `--setup`. The setup target is under one minute on a prepared server. CI, image downloads and the first build run separately.
+On Ubuntu or Debian with systemd the installer attempts to install missing Git, Docker Engine, Buildx, Compose and supporting packages. You need Bash, curl, a working package manager and sudo to bootstrap. It may add your account to the docker group, which grants root-equivalent access. It does not remove conflicting packages or open firewall rules. A fresh server can take several minutes.
 
-### 1. Install
+Run `~/.local/bin/autodeploy` to reopen the menu. Omit --menu to install only, or use --setup to go directly to the two prompts.
 
-The [installer](install.sh) checks the package checksum, enables the user timer and tries to start a missing systemd user session. Enter your sudo password if prompted. Only run code from a release you trust. To review it first, download the URL above with curl -o install-autodeploy.sh, inspect it and run `bash install-autodeploy.sh v0.3.0 --setup`.
-
-![Installer verifying checksums and starting a missing user session on a simulated server](docs/images/install.svg)
-
-Requirements include systemd, Docker Compose with support for up --wait, Bash, Git, curl, coreutils, tar and gzip. The terminal illustrations use a simulated VPS with local packages.
-
-### 2. Answer four questions
-
-| Field | What to enter |
-|---|---|
-| GitHub repository | Paste an HTTPS URL or owner/repository. Private repos also need a [read-only token](docs/operations.md#github-access). |
-| Branch | Press Enter for the detected default branch. |
-| Compose path | Press Enter for a single detected file, select a number or enter a path. |
-| Environment file | Enter an existing VPS path or press Enter to skip. |
-
-![Four prompts and a choice to enable, customize or cancel](docs/images/wizard.svg)
-
-Check the summary. Type **y** to enable, **a** for Advanced or **n** to cancel. Only enable branches you trust with Docker access. The project name comes from the repository name. Use `~/.local/bin/autodeploy add myshop` to choose another name.
-
-**Advanced options** include the workflow filename, HTTP check, polling interval, backup and migration commands, rollback and token replacement. The default poll interval is 60 seconds. AutoDeploy detects ci.yml or ci.yaml in .github/workflows at setup. **If neither exists, CI is off.** Select Advanced to specify another workflow. HTTP probes, hooks and automatic rollback are off by default. Compose health checks still run.
-
-### 3. Check your first release
-
-```bash
-~/.local/bin/autodeploy list
-```
-
-![Registered site waiting for its first release](docs/images/status.svg)
-
-An empty live field means no healthy release has been recorded yet. Wait for the poll and build, then look for the Git commit in the live field. Check [Troubleshooting](docs/troubleshooting.md) if it stays empty.
-
-**Try a demo** using this repository. Enter `Bneoxy/AutoDeploy`, accept main and example/compose.yml, skip the environment file and confirm with y. Use a host with port 18080 free. Once healthy, run `curl -fsS http://127.0.0.1:18080/`. The demo follows our main branch. Pause it with `~/.local/bin/autodeploy pause autodeploy` when done. Pausing stops updates but leaves containers running.
-
-## What your repository needs
-
-**[Prepare your application for AutoDeploy](docs/prepare-your-app.md)** covers a single website, a frontend with an API and PostgreSQL, and prebuilt images. Keep your current folders. Point the wizard at your Compose file.
+## 1. Select Add project
 
 ```text
-your-app/
-├── compose.yml          # Required, filename and location are configurable
-├── Dockerfile           # For a service built from source
-├── src/                 # Your application code
-└── .github/workflows/
-    └── ci.yml           # Optional push checks
+AutoDeploy  |  Projects
+1 Add project    2 Advanced setup    3 Check GitHub   4 Deploy
+5 History        6 Pause             7 Resume         8 Retry
+9 Rollback       T Replace token     0 Exit
 ```
 
-Keep production credentials on the VPS. Use named volumes or persistent absolute paths for uploads and databases. Try the [three-file example](example/) before connecting your own app.
+## 2. Enter the repository and branch
+
+```text
+1/2  GitHub repository [] your-account/my-site
+2/2  Branch [master]
+```
+
+Paste a GitHub URL or owner/repository. Press Enter to accept the detected default branch. **Submitting the branch enables deployment** with Docker access. Private repos also require authentication. Only use code you trust. Choose Advanced setup instead to review paths, environment files, hooks, workflow requirements and rollback before enabling.
+
+## 3. Open the reported address
+
+For generated projects, the CLI prints a URL such as http://192.0.2.10:18081/. It uses the host's outbound IPv4 address and an available TCP port starting at 18081. The page becomes available after a successful build and health check. HTTP is unencrypted. Use a provider firewall to restrict access and configure HTTPS before using credentials. On NAT networks the address may be private. Existing Compose projects retain their own port mappings.
+
+## What AutoDeploy detects
+
+| Repository contents | Behavior |
+|---|---|
+| Standard root Compose file | Uses the existing services, ports and volumes. Can generate a missing Dockerfile for a supported build context. |
+| Dockerfile without Compose | Uses its last numeric EXPOSE port and generates Compose. |
+| npm Vite app | Builds dist with Node 22 and serves it with Nginx, including browser route fallback. |
+| npm Next.js app | Builds with Node 22 and runs next start on port 3000 inside the container. |
+| Single index.html | Serves that file with Nginx. Use a Dockerfile for additional static assets. |
+| One nested app | Detects its directory. For ambiguous layouts use Advanced setup. |
+
+Generated files stay in the VPS release directory. No source repository changes are needed. The generated Next.js build raises older Next 15 and 16 versions to at least 15.5.31 and 16.5.2 respectively inside the image. Test compatibility and keep source dependencies updated. For exact dependency control provide your own Dockerfile. Custom runtimes, workspaces, build-time secrets and non-npm package managers may require explicit project files.
+
+AutoDeploy detects .github/workflows/ci.yml or ci.yaml at registration and waits for a successful push run on the exact commit. If neither exists, quick setup deploys without a CI gate. The default polling interval is 60 seconds. A failed deployment pauses updates. Check history before retrying. Application rollback cannot undo database changes.
 
 ## Guides
 
-- [Configuration example](docs/config.example.yml) shows the generated settings.
-- [Operations](docs/operations.md) covers private access, migrations, manual commands and rollback.
-- [Troubleshooting](docs/troubleshooting.md) covers deployment failures and recovery.
-- [Development](docs/development.md) explains the layout, local checks and publishing.
-
-**Trust boundary.** Only automate branches whose writers you trust with Docker access on this host. Do not mix unrelated tenants under one deployment account. Tokens are local plaintext files with restricted permissions. Prune old releases manually after verifying the rollback target.
+- [Prepare your own application](docs/prepare-your-app.md)
+- [Private access, settings and recovery](docs/operations.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Build and release](docs/development.md)
+- [Example project](example/)

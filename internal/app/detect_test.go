@@ -1,0 +1,78 @@
+package app
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestGeneratedWeb(t *testing.T) {
+	for _, tc := range []struct {
+		name, manifest, expected string
+		port                     int
+	}{
+		{"vite", `{"scripts":{"build":"vite build"},"devDependencies":{"vite":"^7.0.4"}}`, "try_files", 80},
+		{"next", `{"scripts":{"build":"next build","start":"next start"},"dependencies":{"next":"15.4.6"}}`, "15.5.31", 3000},
+		{"static", "", "index.html", 80},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.manifest != "" {
+				save(dir+"/package.json", tc.manifest)
+				save(dir+"/package-lock.json", "{}")
+			} else {
+				save(dir+"/index.html", "ok")
+			}
+			file, port := dockerfile(dir, dir+"/generated")
+			if port != tc.port || !strings.Contains(read(file), tc.expected) || exists(dir+"/Dockerfile") {
+				t.Fatal(read(file))
+			}
+			if tc.manifest != "" && !strings.Contains(read(file), "npm ci") {
+				t.Fatal("lockfile ignored")
+			}
+			save(dir+"/Dockerfile", "FROM nginx\nEXPOSE 8080")
+			if path, port := dockerfile(dir, dir+"/generated"); path != "Dockerfile" || port != 8080 {
+				t.Fatal("existing Dockerfile ignored")
+			}
+		})
+	}
+}
+func TestDetectOutside(t *testing.T) {
+	dir := t.TempDir()
+	check(os.Symlink("/tmp", filepath.Join(dir, "external")))
+	if attempt(func() { directory(dir, dir+"/external") }) == nil {
+		t.Fatal("escaped build directory")
+	}
+}
+
+// Exercise the generated Compose overrides on an isolated Docker runner.
+func TestDockerGenerated(t *testing.T) {
+	if os.Getenv("AUTODEPLOY_TEST_DOCKER") != "1" {
+		t.Skip("requires Docker")
+	}
+	for _, tc := range []struct{ name, manifest string }{
+		{"vite", `{"scripts":{"build":"vite build"},"devDependencies":{"vite":"7.0.4"}}`},
+		{"next", `{"scripts":{"build":"next build","start":"next start"},"dependencies":{"next":"15.4.6","react":"19.1.0","react-dom":"19.1.0"}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sha := strings.Repeat("a", 40)
+			p := Project{Name: "autodeploy-test-" + tc.name, Dir: t.TempDir(), Config: Config{Source: ".", Bind: "127.0.0.1", Port: 18088, Compose: "generated.json"}}
+			src := p.release(sha) + "/src"
+			check(os.MkdirAll(src+"/pages", 0700))
+			save(src+"/package.json", tc.manifest)
+			save(src+"/index.html", "<h1>Autodeploy fixture</h1>")
+			save(src+"/pages/index.js", "export default function Page(){return <h1>Autodeploy fixture</h1>}")
+			defer func() {
+				if exists(p.release(sha) + "/images.json") {
+					p.compose(sha, true, true, "down")
+				}
+			}()
+			p.prepare(sha)
+			p.up(sha)
+			if !strings.Contains(run("", nil, false, "curl", "-fsS", p.address()), "Autodeploy fixture") {
+				t.Fatal("unexpected response")
+			}
+		})
+	}
+}

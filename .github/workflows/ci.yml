@@ -14,6 +14,7 @@ jobs:
       - run: go test -mod=vendor ./...
       - run: bash scripts/build.sh
       - run: go vet -mod=vendor ./...
+      - run: AUTODEPLOY_TEST_DOCKER=1 go test -mod=vendor -timeout 9m -v -run TestDockerGenerated ./internal/app
       - run: for script in install.sh scripts/*.sh; do bash -n "$script"; done
       - run: AUTODEPLOY_DEMO_IP=192.0.2.10 docker compose -f example/compose.yml config --format json | grep -F 192.0.2.10
       - run: chmod 600 example/index.html

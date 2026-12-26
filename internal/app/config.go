@@ -9,6 +9,8 @@ import (
 )
 
 type Config struct {
+	Source, Bind                                 string `yaml:",omitempty"`
+	Port                                         int    `yaml:",omitempty"`
 	Repo, Branch, Compose, Env, Workflow, Health string
 	Interval                                     int
 	Backup, Migrate                              string
@@ -22,6 +24,9 @@ var repoPattern = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_][A-Z
 var hash = regexp.MustCompile("^[0-9a-f]{40}$")
 
 func (c Config) validate() {
+	if c.Source != "" {
+		must(filepath.IsLocal(c.Source) && c.Port > 0 && c.Port <= 65535, "invalid generated project")
+	}
 	must(repoPattern.MatchString(c.Repo), "Use owner/repository")
 	must(!strings.HasPrefix(c.Branch, "-") && c.Branch != "", "invalid branch")
 	run("", nil, false, "git", "check-ref-format", "refs/heads/"+c.Branch)

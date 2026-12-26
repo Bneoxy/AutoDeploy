@@ -25,8 +25,10 @@ for arg in "$@"; do
 done
 exec /usr/bin/git "${args[@]}"
 `), 0700))
-	check(os.WriteFile(root+"/docker", []byte("#!/bin/sh\nexit 0\n"), 0700))
-	input = bufio.NewReader(strings.NewReader("https://github.com/Test/Site.git\n\n\n\ny\n"))
+	check(os.WriteFile(root+"/docker", []byte(`#!/bin/bash
+if [[ " $* " == *" config --format json "* ]]; then echo '{"services":{"web":{"build":{}}}}'; fi
+`), 0700))
+	input = bufio.NewReader(strings.NewReader("https://github.com/Test/Site.git\n\n"))
 	add(Project{})
 	cfg := read(root + "/site/config.yml")
 	for _, expected := range []string{"repo: Test/Site", "branch: trunk", "compose: compose.yaml", "interval: 60", "rollback: false"} {

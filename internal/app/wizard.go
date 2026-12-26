@@ -131,10 +131,13 @@ func (p *Project) confirm() {
 		}
 	}
 }
-func add(p Project) {
-	fmt.Println("AutoDeploy  /  Quick setup")
+func add(p Project) { setup(p, false) }
+func setup(p Project, advanced bool) {
+	fmt.Println("AutoDeploy  /  Add trusted repository")
+	fmt.Println("Submitting the branch enables automatic deployment. Trusted code has Docker access.")
+	fmt.Println("Generated sites publish HTTP on this server. Press Ctrl+C to cancel.")
 	for {
-		p.Repo = repoName(ask("1/4  GitHub repository", ""))
+		p.Repo = repoName(ask("1/2  GitHub repository", ""))
 		if repoPattern.MatchString(p.Repo) {
 			break
 		}
@@ -151,46 +154,59 @@ func add(p Project) {
 	p.Dir = tmp
 	branch := p.discover()
 	for {
-		p.Branch = ask("2/4  Branch", branch)
+		p.Branch = ask("2/2  Branch", branch)
 		if !strings.HasPrefix(p.Branch, "-") && attempt(func() { p.tip() }) == nil {
 			break
 		}
 		fmt.Println("Branch unavailable. Try " + branch + " or press Ctrl+C to cancel.")
 	}
 	files := p.paths()
-	choices := composeChoices(files)
-	def := ""
-	if len(choices) == 1 {
-		def = choices[0]
-	} else if len(choices) > 1 {
-		for i, c := range choices {
-			fmt.Printf("  %d. %s\n", i+1, c)
+	if !advanced {
+		p.auto(files)
+	} else {
+		choices := composeChoices(files)
+		def := ""
+		if len(choices) == 1 {
+			def = choices[0]
+		} else if len(choices) > 1 {
+			for i, c := range choices {
+				fmt.Printf("  %d. %s\n", i+1, c)
+			}
+			fmt.Println("Enter the number or path of the intended Compose file.")
 		}
-		fmt.Println("Enter the number or path of the intended Compose file.")
-	}
-	for {
-		p.Compose = filepath.Clean(ask("3/4  Compose path", def))
-		if n, e := strconv.Atoi(p.Compose); e == nil && n > 0 && n <= len(choices) {
-			p.Compose = choices[n-1]
+		for {
+			p.Compose = filepath.Clean(ask("Compose path (auto to generate)", def))
+			if p.Compose == "auto" {
+				d := filepath.Clean(ask("Application directory", "."))
+				must(filepath.IsLocal(d) && (files[filepath.Join(d, "Dockerfile")] || files[filepath.Join(d, "package.json")] || files[filepath.Join(d, "index.html")]), "application directory not found")
+				p.Source = d
+				p.Compose = "generated.json"
+				p.Bind = serverIP()
+				p.Port = availablePort(p.Bind)
+				break
+			}
+			if n, e := strconv.Atoi(p.Compose); e == nil && n > 0 && n <= len(choices) {
+				p.Compose = choices[n-1]
+			}
+			if files[p.Compose] && filepath.IsLocal(p.Compose) {
+				break
+			}
+			fmt.Println("File missing from this branch. Enter its repository path.")
 		}
-		if files[p.Compose] && filepath.IsLocal(p.Compose) {
-			break
+		for {
+			p.Env = ask("Environment file on VPS (Enter to skip)", "")
+			if p.Env == "" {
+				break
+			}
+			if strings.HasPrefix(p.Env, "~/") {
+				p.Env = filepath.Join(home, p.Env[2:])
+			}
+			st, err := os.Stat(p.Env)
+			if filepath.IsAbs(p.Env) && err == nil && st.Mode().IsRegular() {
+				break
+			}
+			fmt.Println("Enter an existing absolute path or ~/filename.")
 		}
-		fmt.Println("File missing from this branch. Enter its repository path.")
-	}
-	for {
-		p.Env = ask("4/4  Environment file on VPS (Enter to skip)", "")
-		if p.Env == "" {
-			break
-		}
-		if strings.HasPrefix(p.Env, "~/") {
-			p.Env = filepath.Join(home, p.Env[2:])
-		}
-		st, err := os.Stat(p.Env)
-		if filepath.IsAbs(p.Env) && err == nil && st.Mode().IsRegular() {
-			break
-		}
-		fmt.Println("Enter an existing absolute path or ~/filename.")
 	}
 	p.Interval = 60
 	for _, w := range []string{"ci.yml", "ci.yaml"} {
@@ -201,7 +217,11 @@ func add(p Project) {
 	}
 	run("", nil, false, "docker", "compose", "version")
 	must(run("", nil, false, "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+p.Name) == "", "existing Docker project, automatic takeover refused")
-	p.confirm()
+	if advanced {
+		p.confirm()
+	} else {
+		fmt.Printf("Project %s, branch %s, Compose %s, CI workflow %q\n", p.Name, p.Branch, p.Compose, p.Workflow)
+	}
 	p.validate()
 	if p.Workflow != "" && !p.ci(p.tip()) {
 		fmt.Println("Waiting for successful push CI.")
@@ -209,6 +229,11 @@ func add(p Project) {
 	b, e := yaml.Marshal(p.Config)
 	check(e)
 	save(p.file("config.yml"), string(b))
+	if p.Source != "" {
+		save(p.file("address"), p.address())
+	}
 	check(os.Rename(tmp, dest))
-	fmt.Printf("Enabled %s. Check with ~/.local/bin/autodeploy status %s\n", p.Name, p.Name)
+	fmt.Println("Registered", p.Name)
+	project(p.Name).action("deploy")
+	project(p.Name).action("status")
 }
