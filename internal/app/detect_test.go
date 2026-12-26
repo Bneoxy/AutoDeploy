@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -93,7 +94,25 @@ func TestFrozenInstall(t *testing.T) {
 	}
 	save(dir+"/package-lock.json", "{}")
 	body, _ := recipe(dir)
-	if strings.Contains(body, "npm install") || !strings.Contains(body, "RUN npm ci ") {
+	if !strings.Contains(body, nativeRepair) || strings.Contains(body, "npm install") || !strings.Contains(body, "RUN npm ci ") {
 		t.Fatal(body)
+	}
+}
+
+func TestNativePins(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node unavailable")
+	}
+	dir := t.TempDir()
+	save(dir+"/package-lock.json", `{"packages":{"node_modules/pkg":{"optionalDependencies":{"foo-linux-x64-gnu":"1.0.2","bar-linux-x64":"^1","other-win32-x64":"1.0.0"}}}}`)
+	stub := `const real=require("node:child_process");process.arch==="x64" || Object.defineProperty(process,"arch",{value:"x64"});
+real.execFileSync=(_,args)=>{if(args[1]!=="foo-linux-x64-gnu@1.0.2")throw Error(args[1]);return JSON.stringify({name:"foo-linux-x64-gnu",version:"1.0.2",dist:{integrity:"sha512-abc",tarball:"https://example.org/foo"}})};`
+	cmd := exec.Command("node", "-e", stub+strings.ReplaceAll(nativeRepair, "/tmp/native-pins.json", "pins.json"))
+	cmd.Dir = dir
+	if b, e := cmd.CombinedOutput(); e != nil {
+		t.Fatalf("%v %s", e, b)
+	}
+	if read(dir+"/pins.json") != `{"node_modules/foo-linux-x64-gnu":"1.0.2"}` {
+		t.Fatal(read(dir + "/pins.json"))
 	}
 }

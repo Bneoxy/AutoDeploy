@@ -16,7 +16,7 @@ Generated files stay on the VPS. AutoDeploy does not commit anything to your app
 
 Commit your application code, package.json and package-lock.json. Vite needs a build script that runs vite build. Next.js needs build and start scripts with next start.
 
-Generated builds use Node 22 and npm ci. Commit a complete Linux-compatible lockfile. AutoDeploy never updates application packages in generated builds.
+Generated builds use Node 22 and npm ci. When a lockfile lacks a Linux x64 or arm64 binary declared with an exact optional version, AutoDeploy looks up its npm integrity and download URL in the build stage. It skips unpinned ranges. The repository and existing locked versions stay unchanged.
 
 ## Multiple apps in one repository
 

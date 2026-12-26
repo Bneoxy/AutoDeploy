@@ -1,6 +1,7 @@
 package app
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -117,14 +118,22 @@ func regular(path string) bool {
 	return true
 }
 
-const nodeBuild = `FROM node:22-bookworm-slim AS build
+//go:embed native.cjs
+var nativeRepair string
+
+var nodeBuild = `# syntax=docker/dockerfile:1
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package*.json ./
+RUN node <<'NATIVE'
+` + nativeRepair + `NATIVE
 RUN %s
+RUN node -e 'for(const [key,v] of Object.entries(require("/tmp/native-pins.json"))) if(require("./"+key+"/package.json").version!==v)throw Error("Expected "+key+"@"+v)'
 COPY . .
 RUN npm run build
 `
+
 const staticServer = `FROM nginx:alpine
 RUN printf '%s\n' 'server { listen 80; root /usr/share/nginx/html; location / { try_files $uri $uri/ /index.html; } }' > /etc/nginx/conf.d/default.conf
 `
@@ -192,7 +201,7 @@ func (p Project) generate(sha string) {
 	release := p.release(sha)
 	src := release + "/src"
 	dir := directory(src, filepath.Join(src, p.Source))
-	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v4.Dockerfile"))
+	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v5.Dockerfile"))
 	service := map[string]any{"build": map[string]string{"context": dir, "dockerfile": file}, "restart": "unless-stopped", "ports": []string{fmt.Sprintf("%s:%d:%d", p.Bind, p.Port, port)}}
 	if p.Env != "" {
 		service["env_file"] = []string{p.Env}
