@@ -11,7 +11,7 @@ Generated Next.js and Vite builds require `package-lock.json`. AutoDeploy runs `
 SSH into your Linux VPS as **root** or **any regular user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.7/install.sh | bash -s -- v0.4.7 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.8/install.sh | bash -s -- v0.4.8 --menu
 ```
 
 The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
@@ -70,7 +70,7 @@ Push a change to the selected branch to update the site. If AutoDeploy detected 
 
 Read the failed step and error in the menu. Choose **5** for history, fix the cause, then choose **8** to retry. Check database state first if migrations ran.
 
-The menu shows the supplied portrait in detected Kitty, iTerm2 and WezTerm sessions. Over SSH, run `AUTODEPLOY_IMAGE=sixel autodeploy` for a SIXEL-capable terminal, or select `kitty` or `iterm` for those protocols. The portrait is resized for the menu. Small or unidentified terminals use ASCII where space permits. Hide all art with `AUTODEPLOY_NO_ART=1 autodeploy`.
+The portrait works over SSH with no extra packages. Ordinary UTF-8 color terminals use a low-resolution color preview. For a full image choose a supported protocol with AUTODEPLOY_IMAGE=kitty, iterm or sixel. Force the preview with `AUTODEPLOY_IMAGE=blocks autodeploy`, select ASCII with `AUTODEPLOY_IMAGE=ascii autodeploy`, or hide it with `AUTODEPLOY_NO_ART=1 autodeploy`.
 
 ## Uninstall
 
