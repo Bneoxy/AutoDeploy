@@ -1,0 +1,8 @@
+[Unit]
+Description=Check GitHub and deploy eligible Docker Compose releases
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/autodeploy tick
+TimeoutStartSec=2h
+UMask=0077
+NoNewPrivileges=yes

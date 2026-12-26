@@ -1,0 +1,11 @@
+# Copy settings into the generated config only after pausing the project.
+repo: your-account/your-repository
+branch: main
+compose: example/compose.yml
+env: ""
+workflow: ci.yml
+health: http://127.0.0.1:18080/
+interval: 60
+backup: ""
+migrate: ""
+rollback: false

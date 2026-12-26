@@ -1,0 +1,13 @@
+/autodeploy-linux-*
+/SHA256SUMS
+/autodeploy
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.dump
+*.log
+/dist/
+.vscode/
+.idea/

@@ -1,0 +1,154 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+func (p Project) release(sha string) string {
+	must(hash.MatchString(sha), "no valid release")
+	return p.file("releases/" + sha)
+}
+func (p Project) checkout(sha string) {
+	dir := p.release(sha)
+	if exists(dir) {
+		must(read(dir+"/commit") == sha, "incomplete release")
+		return
+	}
+	check(os.MkdirAll(p.file("releases"), 0700))
+	tmp, e := os.MkdirTemp(p.file("releases"), ".new-")
+	check(e)
+	defer os.RemoveAll(tmp)
+	p.git("clone", "--no-tags", "--single-branch", "--depth=1", "--branch", p.Branch, "--", p.remote(), tmp+"/src")
+	must(p.git("-C", tmp+"/src", "rev-parse", "HEAD") == sha, "release superseded")
+	check(os.RemoveAll(tmp + "/src/.git"))
+	must(!exists(tmp+"/src/.gitmodules"), "submodules unsupported")
+	save(tmp+"/commit", sha)
+	check(os.Rename(tmp, dir))
+}
+func (p Project) environment(sha string) []string {
+	return []string{"DEPLOY_OVERRIDE=" + p.release(sha) + "/images.json", "IMAGE_TAG=sha-" + sha, "DEPLOY_SHA=" + sha, "COMPOSE_PROJECT_NAME=" + p.Name, "DEPLOY_ENV_FILE=" + p.Env, "DEPLOY_COMPOSE_FILE=" + p.Compose, "COMPOSE_PARALLEL_LIMIT=1"}
+}
+func (p Project) compose(sha string, pinned bool, show bool, args ...string) string {
+	dir := p.release(sha)
+	a := []string{"docker", "compose", "-p", p.Name, "-f", p.Compose}
+	if pinned {
+		a = append(a, "-f", dir+"/images.json")
+	}
+	if p.Env != "" {
+		a = append(a, "--env-file", p.Env)
+	}
+	return run(dir+"/src", p.environment(sha), show, append(a, args...)...)
+}
+func (p Project) hook(sha, cmd string) {
+	if cmd != "" {
+		run(p.release(sha)+"/src", p.environment(sha), true, "bash", "-euo", "pipefail", "-c", cmd)
+	}
+}
+func (p Project) prepare(sha string) {
+	var cfg struct {
+		Services map[string]struct {
+			Image    string
+			Build    any
+			Profiles []string
+		}
+	}
+	check(json.Unmarshal([]byte(p.compose(sha, false, false, "config", "--format", "json")), &cfg))
+	must(len(cfg.Services) > 0, "no services")
+	pins := map[string]map[string]string{}
+	for name, s := range cfg.Services {
+		must(len(s.Profiles) == 0, "profiles unsupported")
+		image := "autodeploy-local/" + p.Name + ":" + sha + "-" + fmt.Sprintf("%x", []byte(name))
+		must(len(strings.Split(image, ":")[1]) <= 128, "service name too long")
+		pins[name] = map[string]string{"image": image, "pull_policy": "never"}
+		if s.Build == nil {
+			must(s.Image != "", "missing service image")
+			p.compose(sha, false, true, "pull", name)
+			run("", nil, true, "docker", "image", "tag", s.Image, image)
+		}
+	}
+	data, e := json.Marshal(map[string]any{"services": pins})
+	check(e)
+	save(p.release(sha)+"/images.json", string(data))
+	p.compose(sha, true, true, "config", "-q")
+	p.compose(sha, true, true, "build")
+}
+func (p Project) up(sha string) {
+	p.compose(sha, true, true, "up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "180", "--remove-orphans")
+	if p.Health == "" {
+		return
+	}
+	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for i := 0; i < 6; i++ {
+		res, e := client.Get(p.Health)
+		if e == nil {
+			res.Body.Close()
+			if res.StatusCode >= 200 && res.StatusCode < 300 {
+				return
+			}
+		}
+		time.Sleep(5 * time.Second)
+	}
+	panic("HTTP health check failed")
+}
+func (p Project) mark(sha, old string) {
+	if old != "" && old != sha {
+		save(p.file("previous"), old)
+	}
+	save(p.file("live"), sha)
+	p.event("healthy " + sha)
+	check(os.Remove(p.file("pending")))
+}
+func (p Project) restore() {
+	old := read(p.file("live"))
+	target := read(p.file("previous"))
+	if exists(p.file("pending")) {
+		target = old
+	}
+	must(hash.MatchString(target) && exists(filepath.Join(p.release(target), "images.json")), "no saved release")
+	save(p.file("paused"), "manual rollback")
+	save(p.file("pending"), target)
+	p.event("restoring " + target)
+	p.up(target)
+	p.mark(target, old)
+}
+func (p Project) deploy(sha string) {
+	old := read(p.file("live"))
+	p.event("starting " + sha)
+	save(p.file("pending"), sha)
+	switched := false
+	failure := attempt(func() {
+		p.checkout(sha)
+		p.prepare(sha)
+		must(p.tip() == sha && p.ci(sha), "release superseded")
+		if old == "" {
+			must(run("", nil, false, "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+p.Name) == "", "existing containers require review")
+		}
+		p.hook(sha, p.Backup)
+		p.hook(sha, p.Migrate)
+		switched = true
+		p.up(sha)
+	})
+	if failure != nil {
+		if failure == "release superseded" {
+			check(os.Remove(p.file("pending")))
+			p.event("skipped superseded release " + sha)
+			return
+		}
+		save(p.file("paused"), "failed "+sha)
+		p.event(fmt.Sprint("failed ", sha, " ", failure))
+		if switched && p.Rollback && old != "" {
+			p.event("restoring " + old)
+			p.up(old)
+			p.event("restored " + old)
+			check(os.Remove(p.file("pending")))
+		}
+		panic(failure)
+	}
+	p.mark(sha, old)
+}
