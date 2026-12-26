@@ -5,6 +5,6 @@ bash scripts/build.sh
 mkdir -p dist
 for arch in amd64 arm64; do
   asset="autodeploy-linux-$arch.tar.gz"
-  tar -czf "dist/$asset" "autodeploy-linux-$arch" SHA256SUMS deploy/systemd scripts/install.sh scripts/dependencies.sh scripts/uninstall.sh vendor/gopkg.in/yaml.v3/{LICENSE,NOTICE} README.md docs
+  tar -czf "dist/$asset" "autodeploy-linux-$arch" SHA256SUMS deploy/systemd scripts/install.sh scripts/dependencies.sh scripts/launcher scripts/uninstall.sh vendor/gopkg.in/yaml.v3/{LICENSE,NOTICE} README.md docs
   (cd dist && sha256sum "$asset" > "$asset.sha256")
 done

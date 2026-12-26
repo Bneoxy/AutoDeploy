@@ -120,23 +120,26 @@ func (p Project) up(sha string) {
 		return
 	}
 	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	reason := "no HTTP response"
 	for i := 0; i < 6; i++ {
 		res, e := client.Get(p.Health)
 		if e == nil {
 			res.Body.Close()
+			reason = res.Status
 			if res.StatusCode >= 200 && res.StatusCode < 300 {
 				return
 			}
 		}
 		time.Sleep(5 * time.Second)
 	}
-	panic("HTTP health check failed")
+	panic("HTTP health check failed: " + reason)
 }
 func (p Project) mark(sha, old string) {
 	if old != "" && old != sha {
 		save(p.file("previous"), old)
 	}
 	save(p.file("live"), sha)
+	_ = os.Remove(p.file("last-error"))
 	p.event("healthy " + sha)
 	check(os.Remove(p.file("pending")))
 	p.announce(sha)
@@ -159,18 +162,25 @@ func (p Project) deploy(sha string) {
 	p.event("starting " + sha)
 	save(p.file("pending"), sha)
 	switched := false
+	stage := "Checkout"
 	failure := attempt(func() {
 		p.checkout(sha)
+		stage = "Build"
 		p.prepare(sha)
+		stage = "Recheck"
 		must(p.tip() == sha && p.ci(sha), "release superseded")
+		stage = "Startup"
 		if old == "" {
 			for _, id := range strings.Fields(run("", nil, false, "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+p.Name)) {
 				actual := run("", nil, false, "docker", "inspect", "--format", `{{index .Config.Labels "io.autodeploy.owner"}}`, id)
 				must(actual != "" && actual == read(p.file("owner")), "existing containers require review")
 			}
 		}
+		stage = "Backup"
 		p.hook(sha, p.Backup)
+		stage = "Migration"
 		p.hook(sha, p.Migrate)
+		stage = "Startup"
 		switched = true
 		p.up(sha)
 	})
@@ -181,7 +191,9 @@ func (p Project) deploy(sha string) {
 			return
 		}
 		save(p.file("paused"), "failed "+sha)
-		p.event(fmt.Sprint("failed ", sha, " ", failure))
+		report := p.diagnose(stage, failure)
+		save(p.file("last-error"), report)
+		p.event(fmt.Sprint("failed ", sha, " ", report))
 		if switched && p.Rollback && old != "" {
 			p.event("restoring " + old)
 			p.up(old)
@@ -189,7 +201,7 @@ func (p Project) deploy(sha string) {
 			p.announce(old)
 			check(os.Remove(p.file("pending")))
 		}
-		panic(failure)
+		panic(report)
 	}
 	p.mark(sha, old)
 }

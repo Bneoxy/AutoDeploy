@@ -5,9 +5,9 @@ Start with read-only checks. Replace demo with your project name.
 ```bash
 systemctl --user list-timers autodeploy.timer
 journalctl --user -u autodeploy.service -n 100 --no-pager
-~/.local/bin/autodeploy check demo
-~/.local/bin/autodeploy status demo
-~/.local/bin/autodeploy history demo
+autodeploy check demo
+autodeploy status demo
+autodeploy history demo
 docker ps -a --filter label=com.docker.compose.project=demo
 ```
 

@@ -9,6 +9,7 @@ import (
 )
 
 func menu() {
+	banner()
 	for {
 		fmt.Println("\nAutoDeploy  |  Projects")
 		entries, e := os.ReadDir(root)

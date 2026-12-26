@@ -18,6 +18,13 @@ uninstall_autodeploy() {
   rm -f "$units/autodeploy.service" "$units/autodeploy.timer" \
     "$HOME/.local/bin/autodeploy" "$HOME/.local/bin/autodeploy-bin"
   systemctl --user daemon-reload
+  local launcher=/usr/local/bin/autodeploy
+  if [[ -f "$units/autodeploy.launcher.sha256" && -f "$launcher" && ! -L "$launcher" ]]; then
+    if [[ $(sha256sum "$launcher" | cut -d ' ' -f1) == "$(cat "$units/autodeploy.launcher.sha256")" ]]; then
+      sudo rm -f -- "$launcher"
+      rm -f "$units/autodeploy.launcher.sha256"
+    fi
+  fi
   echo 'AutoDeploy removed. Containers, Docker, project data, tokens and user lingering were kept.'
 }
 uninstall_autodeploy

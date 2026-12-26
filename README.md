@@ -9,15 +9,15 @@ Connect a GitHub branch to your VPS. AutoDeploy checks for new commits every 60 
 SSH into your Linux VPS as a **non-root user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.1/install.sh | bash -s -- v0.4.1 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.2/install.sh | bash -s -- v0.4.2 --menu
 ```
 
-The installer opens the menu. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
+The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
 
 **Already installed?** Open the menu any time.
 
 ```bash
-~/.local/bin/autodeploy
+autodeploy
 ```
 
 ## Deploy a site
@@ -42,7 +42,7 @@ IP:   192.0.2.10
 Port: 18081
 ```
 
-Open the URL printed for **your** server. To see it again, run `~/.local/bin/autodeploy list`. The menu shows the last healthy release. A VPS-only address needs an SSH tunnel. A firewall may block external access. For HTTPS health checks, the hostname’s DNS addresses may belong to a proxy.
+Open the URL printed for **your** server. To see it again, run `autodeploy list`. The menu shows the last healthy release. A VPS-only address needs an SSH tunnel. A firewall may block external access. For HTTPS health checks, the hostname’s DNS addresses may belong to a proxy.
 
 Push a change to the selected branch to update the site. If AutoDeploy detected `ci.yml` or `ci.yaml` at setup, it waits for that commit to pass GitHub Actions. Otherwise it deploys without a CI check.
 
@@ -61,6 +61,12 @@ Push a change to the selected branch to update the site. If AutoDeploy detected 
 | 9 | Rollback | Restore the previous app release and pause updates. Database changes stay in place. |
 | T | Replace token | Update GitHub credentials. |
 | 0 | Exit | Close the menu. Monitoring continues. |
+
+## If a build fails
+
+Read the failed step and error in the menu. Choose **5** for history, fix the cause, then choose **8** to retry. Check database state first if migrations ran.
+
+To hide the ASCII portrait, run `AUTODEPLOY_NO_ART=1 autodeploy`.
 
 ## Uninstall
 

@@ -18,6 +18,9 @@ func (p Project) action(cmd string) {
 	}
 	must(exists(p.file("config.yml")), "unknown project")
 	if cmd == "status" {
+		if msg := read(p.file("last-error")); msg != "" {
+			fmt.Println(msg)
+		}
 		if details := p.lastSite(read(p.file("live"))); details != "" {
 			fmt.Printf("%s — last healthy release\n%s\n", p.Name, details)
 		}

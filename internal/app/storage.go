@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,14 +44,15 @@ func run(dir string, env []string, show bool, args ...string) string {
 	c := exec.Command(args[0], args[1:]...)
 	c.Dir = dir
 	c.Env = append(os.Environ(), env...)
-	c.Stderr = os.Stderr
+	tail := new(commandTail)
+	c.Stderr = io.MultiWriter(os.Stderr, tail)
 	if show {
-		c.Stdout = os.Stdout
-		check(c.Run())
+		c.Stdout = io.MultiWriter(os.Stdout, tail)
+		tail.result(c.Run())
 		return ""
 	}
 	b, e := c.Output()
-	check(e)
+	tail.result(e)
 	return strings.TrimSpace(string(b))
 }
 func lock(p string) *os.File {

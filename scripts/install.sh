@@ -3,6 +3,18 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 [[ $(id -u) != 0 ]] || { echo "Use a non-root account with Docker access"; exit 1; }
+launcher=/usr/local/bin/autodeploy
+found=$(command -v autodeploy || true)
+if [[ -n "$found" && "$found" != "$HOME/.local/bin/autodeploy" && "$found" != "$launcher" ]]; then
+  echo "An unrelated command already exists at $found. No changes made." >&2
+  exit 1
+fi
+if [[ -e "$launcher" || -L "$launcher" ]]; then
+  if [[ -L "$launcher" ]] || ! cmp -s scripts/launcher "$launcher"; then
+    echo "Refusing to overwrite $launcher" >&2
+    exit 1
+  fi
+fi
 for tool in systemctl loginctl; do command -v "$tool" >/dev/null; done
 bash scripts/dependencies.sh
 docker compose up --help | grep -- '--wait-timeout' >/dev/null || { echo 'Update Docker Compose first'; exit 1; }
@@ -56,4 +68,15 @@ fi
 systemctl --user daemon-reload
 systemctl --user enable --now autodeploy.timer
 systemctl --user is-active autodeploy.timer
-echo 'AutoDeploy ready. Open the menu with ~/.local/bin/autodeploy'
+if ! command -v autodeploy >/dev/null; then
+  if [[ ! -e "$launcher" ]]; then
+    echo 'Installing the autodeploy command in /usr/local/bin'
+    sudo install -o root -g root -m 0755 scripts/launcher "$launcher"
+    sha256sum scripts/launcher | cut -d ' ' -f1 > "$units/autodeploy.launcher.sha256"
+  fi
+  if ! command -v autodeploy >/dev/null; then
+    echo 'Your shell has a custom PATH. Run: export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"'
+    exit 1
+  fi
+fi
+echo 'AutoDeploy ready. Type autodeploy to open the menu.'

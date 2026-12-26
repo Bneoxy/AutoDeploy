@@ -1,0 +1,12 @@
+#!/bin/sh
+# AutoDeploy per-user launcher v1
+set -eu
+if [ "$(id -u)" = 0 ]; then
+  echo 'Run autodeploy as your deployment user without sudo.' >&2
+  exit 1
+fi
+if [ ! -x "$HOME/.local/bin/autodeploy" ]; then
+  echo 'AutoDeploy is not installed for this user.' >&2
+  exit 1
+fi
+exec "$HOME/.local/bin/autodeploy" "$@"
