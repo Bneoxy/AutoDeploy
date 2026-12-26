@@ -43,6 +43,7 @@ func TestDeployment(t *testing.T) {
 	p := Project{Name: "demo", Dir: tmp, Config: Config{Repo: "test/repo", Branch: "main", Compose: "compose.yml", Rollback: true}}
 	check(os.WriteFile(tmp+"/git", []byte(`#!/bin/bash
 case " $* " in
+ *" check-ref-format "*) exit 0;;
  *" ls-remote "*) echo "$TIP refs/heads/main";;
  *" clone "*) mkdir -p "${!#}/.git";;
  *" rev-parse "*) echo "$TIP";;
@@ -65,13 +66,38 @@ esac
 	if attempt(func() { p.deploy(b) }) == nil {
 		t.Fatal()
 	}
-	if read(tmp+"/trace") != a+"\n"+b+"\n"+a || !exists(tmp+"/paused") || read(tmp+"/live") != a || exists(tmp+"/pending") {
+	if read(tmp+"/trace") != a+"\n"+b+"\n"+a || exists(tmp+"/paused") || read(tmp+"/failed-sha") != b || read(tmp+"/live") != a || exists(tmp+"/pending") {
 		t.Fatal("restore")
 	}
 	t.Setenv("FAIL", "")
 	p.Migrate = "exit 9"
 	if attempt(func() { p.deploy(b) }) == nil || !exists(tmp+"/pending") || read(filepath.Join(tmp, "live")) != a {
 		t.Fatal("migration failure")
+	}
+	p.Migrate = ""
+	p.Interval = 60
+	cfg, e := yaml.Marshal(p.Config)
+	check(e)
+	save(p.file("config.yml"), string(cfg))
+	save(p.file("last-error"), "Build failed for demo")
+	save(p.file("paused"), "failed "+b)
+	save(p.file("pending"), b)
+	p.action("tick")
+	if exists(p.file("paused")) || exists(p.file("pending")) || read(p.file("live")) != a {
+		t.Fatal("retry loop or stale pause")
+	}
+	check(os.Remove(p.file("poll")))
+	c := strings.Repeat("c", 40)
+	t.Setenv("TIP", c)
+	p.action("tick")
+	if read(p.file("live")) != c || exists(p.file("failed-sha")) {
+		t.Fatal("new commit not deployed")
+	}
+	p.action("pause")
+	t.Setenv("TIP", a)
+	p.action("tick")
+	if read(p.file("live")) != c {
+		t.Fatal("ignored manual pause")
 	}
 }
 

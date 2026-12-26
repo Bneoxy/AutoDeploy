@@ -34,6 +34,6 @@ journalctl --user -u autodeploy.service -n 50 --no-pager
 1. AutoDeploy checks the branch and any configured workflow.
 2. It builds or pulls the images and checks the branch again.
 3. It runs your backup command, then your migration command, from the checkout root.
-4. It starts the containers and checks their health. A failure pauses the project.
+4. It starts the containers and checks their health. A failed build is skipped until a new eligible commit arrives. Use Retry to run the same revision again.
 
-Test backup and migration scripts before enabling them. A retry can run them again. An app rollback cannot restore a database. Keep backups and persistent data outside the checkout.
+Failed migrations keep monitoring but require review and Retry before deploying. Test backup and migration scripts before enabling them. A retry can run them again. An app rollback cannot restore a database. Keep backups and persistent data outside the checkout.

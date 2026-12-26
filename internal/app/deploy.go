@@ -151,6 +151,7 @@ func (p Project) mark(sha, old string) {
 	}
 	save(p.file("live"), sha)
 	_ = os.Remove(p.file("last-error"))
+	_ = os.Remove(p.file("failed-sha"))
 	p.event("healthy " + sha)
 	check(os.Remove(p.file("pending")))
 	p.announce(sha)
@@ -201,7 +202,10 @@ func (p Project) deploy(sha string) {
 			p.event("skipped superseded release " + sha)
 			return
 		}
-		save(p.file("paused"), "failed "+sha)
+		save(p.file("failed-sha"), sha)
+		if stage != "Migration" {
+			check(os.Remove(p.file("pending")))
+		}
 		report := p.diagnose(stage, failure)
 		save(p.file("last-error"), report)
 		p.event(fmt.Sprint("failed ", sha, " ", report))
@@ -210,7 +214,6 @@ func (p Project) deploy(sha string) {
 			p.up(old)
 			p.event("restored " + old)
 			p.announce(old)
-			check(os.Remove(p.file("pending")))
 		}
 		panic(report)
 	}

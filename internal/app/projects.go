@@ -24,6 +24,9 @@ func (p Project) summary() string {
 	if read(p.file("live")) != "" {
 		state = "deployed"
 	}
+	if exists(p.file("failed-sha")) {
+		state = "failed, watching"
+	}
 	if exists(p.file("pending")) {
 		state = "pending"
 	}

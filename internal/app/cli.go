@@ -18,6 +18,9 @@ func (p Project) action(cmd string) {
 	}
 	must(exists(p.file("config.yml")), "unknown project")
 	if cmd == "status" {
+		if failed := read(p.file("failed-sha")); failed != "" && !exists(p.file("paused")) {
+			fmt.Println("Watching for commits after failed revision", failed)
+		}
 		if msg := read(p.file("last-error")); msg != "" {
 			fmt.Println(msg)
 		}
@@ -69,6 +72,19 @@ func (p Project) action(cmd string) {
 		return
 	}
 	must(cmd == "tick" || cmd == "deploy" || cmd == "retry", "unknown command")
+	// Older releases left failed builds paused. Move those markers to the
+	// failed revision record while holding the same lock as the timer.
+	if reason := read(p.file("paused")); strings.HasPrefix(reason, "failed ") {
+		failed := strings.TrimPrefix(reason, "failed ")
+		pending := read(p.file("pending"))
+		if hash.MatchString(failed) && (pending == "" || pending == failed) {
+			save(p.file("failed-sha"), failed)
+			if pending != "" && !strings.HasPrefix(read(p.file("last-error")), "Migration failed") {
+				check(os.Remove(p.file("pending")))
+			}
+			check(os.Remove(p.file("paused")))
+		}
+	}
 	if cmd == "retry" {
 		save(p.file("paused"), "retry")
 		if exists(p.file("pending")) {
@@ -76,7 +92,7 @@ func (p Project) action(cmd string) {
 		}
 		check(os.Remove(p.file("paused")))
 	}
-	if exists(p.file("paused")) || exists(p.file("pending")) {
+	if exists(p.file("paused")) {
 		must(cmd == "tick", "paused or interrupted")
 		return
 	}
@@ -87,6 +103,13 @@ func (p Project) action(cmd string) {
 		save(p.file("poll"), "")
 	}
 	sha := p.tip()
+	if exists(p.file("pending")) {
+		fmt.Println(p.Name, "watching", sha, "interrupted deployment requires review before switching")
+		return
+	}
+	if cmd == "tick" && sha == read(p.file("failed-sha")) {
+		return
+	}
 	if sha == read(p.file("live")) {
 		if cmd != "tick" {
 			fmt.Println("Already current")

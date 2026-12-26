@@ -11,7 +11,7 @@ Generated Next.js and Vite builds require `package-lock.json`. AutoDeploy restor
 SSH into your Linux VPS as **root** or **any regular user with sudo**. Run this in the VPS terminal.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.13/install.sh | bash -s -- v0.4.13 --menu
+curl -fsSL https://raw.githubusercontent.com/Bneoxy/AutoDeploy/v0.4.14/install.sh | bash -s -- v0.4.14 --menu
 ```
 
 The installer opens the menu. If needed, it uses sudo to install a launcher in `/usr/local/bin`. On Ubuntu and Debian it also checks for missing Docker packages and other tools. You need Bash, curl and systemd. Enter your sudo password if prompted.
@@ -51,6 +51,7 @@ Port: 18081
 Open the URL printed for **your** server. To see it again, run `autodeploy list`. The menu shows the last healthy release. A VPS-only address needs an SSH tunnel. A firewall may block external access. For HTTPS health checks, the hostname’s DNS addresses may belong to a proxy.
 
 Push a change to the selected branch to update the site. If AutoDeploy detected `ci.yml` or `ci.yaml` at setup, it waits for that commit to pass GitHub Actions. Otherwise it deploys without a CI check.
+A failed build keeps watching the branch. Push a fix and the next eligible commit deploys automatically. Choose **8** to retry the same commit. A manual pause, manual rollback or interrupted deployment still requires review. After a failed migration, monitoring continues but deployment waits for manual review and Retry.
 
 ## Multiple projects
 
