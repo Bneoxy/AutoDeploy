@@ -116,3 +116,21 @@ real.execFileSync=(_,args)=>{if(args[1]!=="foo-linux-x64-gnu@1.0.2")throw Error(
 		t.Fatal(read(dir + "/pins.json"))
 	}
 }
+
+func TestBuildHeap(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node unavailable")
+	}
+	for _, tc := range []struct{ ram, limit, heap, want string }{
+		{"4096", "1024", "512", "--max-old-space-size=716"},
+		{"4096", "0", "512", "--max-old-space-size=2867"},
+		{"8192", "0", "512", "--max-old-space-size=3072"},
+		{"4096", "512", "512", ""},
+	} {
+		stub := "require('node:os').totalmem=()=>" + tc.ram + "*1048576;process.constrainedMemory=()=>" + tc.limit + "*1048576;require('node:v8').getHeapStatistics=()=>({heap_size_limit:" + tc.heap + "*1048576});"
+		out, err := exec.Command("node", "-e", stub+heapProbe).Output()
+		if err != nil || strings.TrimSpace(string(out)) != tc.want {
+			t.Fatal(tc, string(out), err)
+		}
+	}
+}

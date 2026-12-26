@@ -121,6 +121,9 @@ func regular(path string) bool {
 //go:embed native.cjs
 var nativeRepair string
 
+//go:embed heap.cjs
+var heapProbe string
+
 var nodeBuild = `# syntax=docker/dockerfile:1
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
@@ -131,7 +134,9 @@ RUN node <<'NATIVE'
 RUN %s
 RUN node -e 'for(const [key,v] of Object.entries(require("/tmp/native-pins.json"))) if(require("./"+key+"/package.json").version!==v)throw Error("Expected "+key+"@"+v)'
 COPY . .
-RUN npm run build
+RUN node > /tmp/heap-options <<'HEAP'
+` + heapProbe + `HEAP
+RUN NODE_OPTIONS="$(cat /tmp/heap-options)" npm run build
 `
 
 const staticServer = `FROM nginx:alpine
@@ -201,7 +206,7 @@ func (p Project) generate(sha string) {
 	release := p.release(sha)
 	src := release + "/src"
 	dir := directory(src, filepath.Join(src, p.Source))
-	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v5.Dockerfile"))
+	file, port := dockerfile(dir, filepath.Join(dir, "AutoDeploy.v6.Dockerfile"))
 	service := map[string]any{"build": map[string]string{"context": dir, "dockerfile": file}, "restart": "unless-stopped", "ports": []string{fmt.Sprintf("%s:%d:%d", p.Bind, p.Port, port)}}
 	if p.Env != "" {
 		service["env_file"] = []string{p.Env}

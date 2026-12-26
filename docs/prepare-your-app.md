@@ -28,3 +28,5 @@ Choose **2 — Advanced setup**. Enter the Compose path, or enter `auto` and spe
 - Existing Compose files control their own ports. The [example](../example/) uses `127.0.0.1:18080` by default. To expose this demo, set `AUTODEPLOY_DEMO_IP` to an IPv4 address assigned to the VPS in the external environment file during Advanced setup.
 
 Generated sites use plain HTTP. Set up HTTPS before sending credentials. Keep secrets outside Git and use named volumes or absolute host paths for data. AutoDeploy refuses to take over an already running Compose project.
+
+Generated npm builds log the builder memory limit and raise Node old space only when 70% of the detected memory (capped at 3072 MiB) exceeds the default heap. This applies only to compilation. Native compilers and other processes also need RAM.
