@@ -84,7 +84,7 @@ Choose **P** to see projects and ports. Select the project number. Enter **R** t
 
 Read the failed step and error in the menu. Choose **5** for history, fix the cause, then choose **8** to retry. Check database state first if migrations ran.
 
-The portrait works over SSH with no extra packages. Ordinary UTF-8 color terminals use a low-resolution color preview. For a full image choose a supported protocol with AUTODEPLOY_IMAGE=kitty, iterm or sixel. Force the preview with `AUTODEPLOY_IMAGE=blocks autodeploy`, select ASCII with `AUTODEPLOY_IMAGE=ascii autodeploy`, or hide it with `AUTODEPLOY_NO_ART=1 autodeploy`.
+The menu uses a one-line rocket wordmark. Set `AUTODEPLOY_IMAGE=ascii` for plain text or `AUTODEPLOY_NO_ART=1` to hide it. Project entries show the last recorded website addresses. Local checks do not confirm public reachability.
 
 ## Uninstall
 
