@@ -51,14 +51,34 @@ func defaultName(repo string) string {
 
 // Query HEAD before asking for a branch. Public projects need no credential.
 func (p Project) discover() string {
-	var refs string
-	lookup := func() { refs = p.git("ls-remote", "--symref", p.remote(), "HEAD") }
-	if attempt(lookup) != nil {
-		fmt.Println("Could not read the public repository. For a private repo, provide a read-only token. Enter cancels.")
-		t := token()
-		must(t != "", "check the repository URL or network and retry")
-		save(p.file("token"), t)
-		lookup()
+	return p.discoverWith(token)
+}
+
+func (p Project) discoverWith(prompt func() string) string {
+	var refs, candidate string
+	for {
+		err := attempt(func() {
+			refs = p.gitWithToken(candidate, "ls-remote", "--symref", p.remote(), "HEAD")
+		})
+		if err == nil {
+			must(refs != "", "No default branch found. Push a commit and set the default branch on GitHub.")
+			if candidate != "" {
+				save(p.file("token"), candidate)
+				fmt.Println("Verified access to " + p.Repo)
+			}
+			break
+		}
+		if candidate == "" {
+			fmt.Println("Cannot read " + p.Repo + " anonymously. Private repositories need a GitHub personal access token, not an SSH key.")
+		} else {
+			fmt.Printf("Cannot read %s with that token. Check the URL, network, token expiration and organization approval.\n", p.Repo)
+		}
+		fmt.Println("Select " + p.Repo + " under Repository access and grant Contents: Read. Enter cancels.")
+		candidate = strings.TrimSpace(prompt())
+		must(candidate != "", "cancelled")
+		if fields := strings.Fields(candidate); len(fields) == 2 && strings.EqualFold(fields[0], "Bearer") {
+			candidate = fields[1]
+		}
 	}
 	f := strings.Fields(refs)
 	if len(f) > 2 && f[0] == "ref:" {
