@@ -25,3 +25,14 @@ func TestExistingProjectWebsite(t *testing.T) {
 		t.Fatal(p.summary())
 	}
 }
+
+func TestHeadsetBanner(t *testing.T) {
+	if !strings.Contains(headset, "AutoDeploy") || strings.Count(headset, "\n") > 9 {
+		t.Fatal("expected compact branded banner")
+	}
+	for _, line := range strings.Split(headset, "\n") {
+		if len(line) > 39 || strings.IndexFunc(line, func(r rune) bool { return r < 32 || r > 126 }) >= 0 {
+			t.Fatal("banner must fit narrow ASCII terminals")
+		}
+	}
+}
