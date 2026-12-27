@@ -10,7 +10,7 @@ if [[ -n "$found" && "$found" != "$HOME/.local/bin/autodeploy" && "$found" != "$
   exit 1
 fi
 if [[ -e "$launcher" || -L "$launcher" ]]; then
-  if [[ -L "$launcher" ]] || { ! cmp -s scripts/launcher "$launcher" && [[ ! $(sha256sum "$launcher" | cut -d " " -f1) =~ ^(be5e611067b7af1777649d47a8a6cea3b3effd30d47d9b627c7261a0f66a56ff|30c67cafae3cc7815041f0a2bdba169cd2c6f20b234bdb6fd709f89884f58f68)$ ]]; }; then
+  if [[ -L "$launcher" ]] || { ! cmp -s scripts/launcher "$launcher" && [[ ! $(sha256sum "$launcher" | cut -d " " -f1) =~ ^(be60156cccebcfacaba38c4e6c311d873d1e2034ad56dbb8e665d30aa3f47a73|be5e611067b7af1777649d47a8a6cea3b3effd30d47d9b627c7261a0f66a56ff|30c67cafae3cc7815041f0a2bdba169cd2c6f20b234bdb6fd709f89884f58f68)$ ]]; }; then
     echo "Refusing to overwrite $launcher" >&2
     exit 1
   fi
@@ -51,6 +51,9 @@ mkdir -p "$units" "$HOME/.local/bin"
 install -m 700 "$bin" "$HOME/.local/bin/autodeploy-bin.new"
 mv "$HOME/.local/bin/autodeploy-bin.new" "$HOME/.local/bin/autodeploy-bin"
 install -m 600 scripts/uninstall.sh "$HOME/.local/bin/autodeploy-uninstall.sh"
+install -m 600 scripts/update.sh "$HOME/.local/bin/autodeploy-update.sh"
+install -m 600 VERSION "$HOME/.local/bin/autodeploy-version"
+install -m 600 install.sh "$HOME/.local/bin/autodeploy-bootstrap.sh"
 cat > "$HOME/.local/bin/autodeploy.new" <<'WRAPPER'
 #!/usr/bin/env bash
 set -eu
@@ -62,6 +65,9 @@ else
 fi
 if [[ ${status:-0} == 77 ]]; then
   exec bash "$HOME/.local/bin/autodeploy-uninstall.sh" --confirm
+fi
+if [[ ${status:-0} == 78 ]]; then
+  exec bash "$HOME/.local/bin/autodeploy-update.sh"
 fi
 exit "${status:-0}"
 WRAPPER

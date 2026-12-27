@@ -12,6 +12,10 @@ if [ "$(id -u)" = 0 ]; then
     cd /
     exec /bin/bash /usr/local/lib/autodeploy/uninstall.sh --confirm
   fi
+  if [ "${status:-0}" = 78 ]; then
+    cd /
+    exec bash /usr/local/lib/autodeploy/update.sh
+  fi
   exit "${status:-0}"
 fi
 if [ ! -x "$HOME/.local/bin/autodeploy" ]; then

@@ -171,3 +171,40 @@ func TestFrontendStackPort(t *testing.T) {
 		t.Fatal(result)
 	}
 }
+
+const profileStack = `services:
+  db:
+    image: nginx:alpine
+    ports: ["5432:80"]
+  backend:
+    image: nginx:alpine
+    profiles: ["app"]
+    ports: ["5000:80"]
+  frontend:
+    image: nginx:alpine
+    profiles: ["app"]
+    depends_on: [backend]
+    ports: ["127.0.0.1:3000:80"]
+`
+
+func TestAppProfile(t *testing.T) {
+	if !frontendAppProfile(profileStack) || frontendAppProfile(strings.ReplaceAll(profileStack, "app", "debug")) {
+		t.Fatal("wrong frontend profile")
+	}
+}
+
+func TestDockerGeneratedAppProfile(t *testing.T) {
+	if os.Getenv("AUTODEPLOY_TEST_DOCKER") != "1" {
+		t.Skip("requires Docker")
+	}
+	p := Project{Name: "ad-profile-test", Dir: t.TempDir()}
+	p.Compose, p.Port = "compose.yaml", 18103
+	sha := strings.Repeat("a", 40)
+	src := p.release(sha) + "/src"
+	check(os.MkdirAll(src, 0700))
+	save(src+"/compose.yaml", profileStack)
+	p.prepare(sha)
+	defer p.compose(sha, true, true, "down")
+	p.up(sha)
+	run("", nil, false, "curl", "--retry", "5", "--retry-connrefused", "-fsS", "http://127.0.0.1:18103/")
+}

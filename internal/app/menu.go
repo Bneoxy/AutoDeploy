@@ -25,7 +25,7 @@ func menu() {
 		}
 		fmt.Println("1 Add project    2 Advanced setup    3 Check GitHub   4 Deploy")
 		fmt.Println("5 History        6 Pause             7 Resume         8 Retry")
-		fmt.Println("9 Rollback       T Replace existing project token     U Uninstall      0 Exit")
+		fmt.Println("9 Rollback       T Replace existing project token     U Update AutoDeploy    X Uninstall      0 Exit")
 		fmt.Println("P Projects and ports / Remove project")
 		if notice != "" {
 			fmt.Println(notice)
@@ -33,7 +33,10 @@ func menu() {
 		}
 		choice := strings.ToLower(ask("Action", "0"))
 		// The installing user's launcher confirms and performs removal.
-		if choice == "u" || choice == "uninstall" {
+		if choice == "u" || choice == "update" {
+			os.Exit(78)
+		}
+		if choice == "x" || choice == "uninstall" {
 			os.Exit(77)
 		}
 		if choice == "0" || choice == "q" {

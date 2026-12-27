@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+
+	"gopkg.in/yaml.v3"
 	"strings"
 	"time"
 )
@@ -42,6 +45,9 @@ func (p Project) compose(sha string, pinned bool, show bool, args ...string) str
 		compose = dir + "/generated.json"
 	}
 	a := []string{"docker", "compose", "-p", p.Name, "-f", compose}
+	if exists(dir + "/app-profile") {
+		a = append(a, "--profile", "app")
+	}
 	if pinned {
 		a = append(a, "-f", dir+"/images.json")
 		if p.Source == "" && p.Port > 0 {
@@ -61,6 +67,10 @@ func (p Project) hook(sha, cmd string) {
 func (p Project) prepare(sha string) {
 	if p.Source != "" {
 		p.generate(sha)
+	}
+	if p.Source == "" && p.Port > 0 && frontendAppProfile(read(p.release(sha)+"/src/"+p.Compose)) {
+		save(p.release(sha)+"/app-profile", "app")
+		fmt.Println("Enabled Compose app profile for frontend deployment")
 	}
 	var cfg struct {
 		Services map[string]struct {
@@ -89,7 +99,7 @@ func (p Project) prepare(sha string) {
 		save(p.file("owner"), owner)
 	}
 	for name, s := range cfg.Services {
-		must(len(s.Profiles) == 0, "profiles unsupported")
+		must(len(s.Profiles) == 0 || (exists(p.release(sha)+"/app-profile") && slices.Contains(s.Profiles, "app")), "unsupported Compose profile for "+name)
 		image := "autodeploy-local/" + p.Name + ":" + sha + "-" + fmt.Sprintf("%x", []byte(name))
 		must(len(strings.Split(image, ":")[1]) <= 128, "service name too long")
 		pins[name] = map[string]any{"image": image, "pull_policy": "never", "labels": map[string]string{"io.autodeploy.owner": owner}}
@@ -218,4 +228,13 @@ func (p Project) deploy(sha string) {
 		panic(report)
 	}
 	p.mark(sha, old)
+}
+
+func frontendAppProfile(raw string) bool {
+	var doc struct {
+		Services map[string]struct {
+			Profiles []string
+		}
+	}
+	return yaml.Unmarshal([]byte(raw), &doc) == nil && slices.Contains(doc.Services["frontend"].Profiles, "app")
 }
