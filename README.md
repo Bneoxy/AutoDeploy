@@ -76,7 +76,8 @@ Choose **P** to see projects and ports. Select the project number. Enter **R** t
 | 8 | Retry | Try again after fixing a failure. This can rerun migrations. |
 | 9 | Rollback | Restore the previous app release and pause updates. Database changes stay in place. |
 | T | Replace token | Update GitHub credentials. |
-| U | Uninstall | Type yes to remove AutoDeploy. |
+| U | Update AutoDeploy | Check for a newer published release and confirm installation. |
+| X | Uninstall | Type yes to remove AutoDeploy. |
 | 0 | Exit | Close the menu. Monitoring continues. |
 
 ## If a build fails

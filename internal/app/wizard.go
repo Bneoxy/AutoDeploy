@@ -252,12 +252,7 @@ func setup(p Project, advanced bool) {
 		}
 	}
 	p.Interval = 60
-	for _, w := range []string{"ci.yml", "ci.yaml"} {
-		if files[".github/workflows/"+w] {
-			p.Workflow = w
-			break
-		}
-	}
+	p.detectWorkflow(files)
 	run("", nil, false, "docker", "compose", "version")
 	must(run("", nil, false, "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+p.Name) == "", "existing Docker project, automatic takeover refused")
 	if advanced {
@@ -302,7 +297,7 @@ func nextName(base string) string {
 func (p *Project) choosePort() {
 	def := strconv.Itoa(p.Port)
 	if p.Source == "" {
-		fmt.Println("Enter keeps Compose ports. A custom port requires one published TCP mapping.")
+		fmt.Println("Enter keeps Compose ports. A custom port publishes only frontend on multi-service stacks with one frontend TCP mapping.")
 		def = "compose"
 	} else if p.Port == 0 {
 		def = ""
@@ -322,6 +317,23 @@ func (p *Project) choosePort() {
 			continue
 		}
 		p.Port = n
+		return
+	}
+}
+
+func (p *Project) detectWorkflow(files map[string]bool) {
+	if p.Workflow != "" {
+		return
+	}
+	for _, w := range []string{"ci.yml", "ci.yaml"} {
+		if !files[".github/workflows/"+w] {
+			continue
+		}
+		if exists(p.file("deploy_key")) && read(p.file("token")) == "" {
+			fmt.Println("SSH setup: deploying without waiting for GitHub Actions. Advanced setup can enable checks with an Actions read token.")
+			return
+		}
+		p.Workflow = w
 		return
 	}
 }

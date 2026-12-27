@@ -153,3 +153,58 @@ func TestRemovalChoices(t *testing.T) {
 		}
 	}
 }
+
+func TestFrontendStackPort(t *testing.T) {
+	ports := map[string][]map[string]any{
+		"frontend": {{"target": 3000, "published": "3000", "protocol": "tcp"}},
+		"backend":  {{"target": 8080, "published": "5000"}},
+		"postgres": {{"target": 5432, "published": "5432"}},
+		"mailpit":  {{"target": 1025}, {"target": 8025}},
+	}
+	result := portOverride(ports, 1111)
+	for _, want := range []string{`"published":"1111"`, `"target":3000`, `"frontend":`} {
+		if !strings.Contains(result, want) {
+			t.Fatal(result)
+		}
+	}
+	if strings.Count(result, "ports: !override []") != 3 {
+		t.Fatal(result)
+	}
+}
+
+const profileStack = `services:
+  db:
+    image: nginx:alpine
+    ports: ["5432:80"]
+  backend:
+    image: nginx:alpine
+    profiles: ["app"]
+    ports: ["5000:80"]
+  frontend:
+    image: nginx:alpine
+    profiles: ["app"]
+    depends_on: [backend]
+    ports: ["127.0.0.1:3000:80"]
+`
+
+func TestAppProfile(t *testing.T) {
+	if !frontendAppProfile(profileStack) || frontendAppProfile(strings.ReplaceAll(profileStack, "app", "debug")) {
+		t.Fatal("wrong frontend profile")
+	}
+}
+
+func TestDockerGeneratedAppProfile(t *testing.T) {
+	if os.Getenv("AUTODEPLOY_TEST_DOCKER") != "1" {
+		t.Skip("requires Docker")
+	}
+	p := Project{Name: "ad-profile-test", Dir: t.TempDir()}
+	p.Compose, p.Port = "compose.yaml", 18103
+	sha := strings.Repeat("a", 40)
+	src := p.release(sha) + "/src"
+	check(os.MkdirAll(src, 0700))
+	save(src+"/compose.yaml", profileStack)
+	p.prepare(sha)
+	defer p.compose(sha, true, true, "down")
+	p.up(sha)
+	run("", nil, false, "curl", "--retry", "5", "--retry-connrefused", "-fsS", "http://127.0.0.1:18103/")
+}
