@@ -51,7 +51,20 @@ func defaultName(repo string) string {
 
 // Query HEAD before asking for a branch. Public projects need no credential.
 func (p Project) discover() string {
-	return p.discoverWith(token)
+	return p.discoverWith(func() string {
+		for {
+			switch strings.ToLower(ask("Private repository access: S SSH deploy key / T token / C cancel", "s")) {
+			case "s", "ssh":
+				p.prepareSSH()
+				return ""
+			case "t", "token":
+				fmt.Println("Grant Contents: Read for " + p.Repo + ". Enter cancels.")
+				return token()
+			case "c", "cancel":
+				panic("cancelled")
+			}
+		}
+	})
 }
 
 func (p Project) discoverWith(prompt func() string) string {
@@ -68,13 +81,21 @@ func (p Project) discoverWith(prompt func() string) string {
 			}
 			break
 		}
+		if exists(p.file("deploy_key")) {
+			fmt.Println("SSH access failed. Check the key and repository, then retry with the same key.")
+			p.confirmSSH()
+			continue
+		}
 		if candidate == "" {
-			fmt.Println("Cannot read " + p.Repo + " anonymously. Private repositories need a GitHub personal access token, not an SSH key.")
+			fmt.Println("Cannot read " + p.Repo + " anonymously. Check the URL and network.")
 		} else {
 			fmt.Printf("Cannot read %s with that token. Check the URL, network, token expiration and organization approval.\n", p.Repo)
 		}
-		fmt.Println("Select " + p.Repo + " under Repository access and grant Contents: Read. Enter cancels.")
+
 		candidate = strings.TrimSpace(prompt())
+		if exists(p.file("deploy_key")) {
+			continue
+		}
 		must(candidate != "", "cancelled")
 		if fields := strings.Fields(candidate); len(fields) == 2 && strings.EqualFold(fields[0], "Bearer") {
 			candidate = fields[1]
@@ -245,6 +266,9 @@ func setup(p Project, advanced bool) {
 		fmt.Printf("Project %s, branch %s, Compose %s, CI workflow %q\n", p.Name, p.Branch, p.Compose, p.Workflow)
 	}
 	p.validate()
+	if p.Workflow != "" && exists(p.file("deploy_key")) && read(p.file("token")) == "" {
+		panic("Private Actions checks require a separate Actions read token. Leave the workflow disabled for SSH-only deployment.")
+	}
 	if p.Workflow != "" && !p.ci(p.tip()) {
 		fmt.Println("Waiting for successful push CI.")
 	}

@@ -13,6 +13,7 @@ missing=()
 for tool in git curl; do
   if ! command -v "$tool" >/dev/null; then missing+=("$tool"); fi
 done
+if ! command -v ssh >/dev/null || ! command -v ssh-keygen >/dev/null; then missing+=(openssh-client); fi
 if ! command -v stty >/dev/null; then missing+=(coreutils); fi
 if ! command -v setpriv >/dev/null; then missing+=(util-linux); fi
 if ! command -v sg >/dev/null; then missing+=(login); fi
