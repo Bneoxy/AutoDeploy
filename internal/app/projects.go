@@ -21,7 +21,8 @@ func (p Project) summary() string {
 		port = strconv.Itoa(cfg.Port)
 	}
 	state := "waiting"
-	if read(p.file("live")) != "" {
+	live := read(p.file("live"))
+	if live != "" {
 		state = "deployed"
 	}
 	if exists(p.file("failed-sha")) {
@@ -33,7 +34,39 @@ func (p Project) summary() string {
 	if exists(p.file("paused")) {
 		state = "paused"
 	}
-	return fmt.Sprintf("%s   %s @ %s   port %s   %s", p.Name, cfg.Repo, cfg.Branch, port, state)
+	summary := fmt.Sprintf("%s   %s @ %s   port %s   %s", p.Name, cfg.Repo, cfg.Branch, port, state)
+	if hash.MatchString(live) {
+		// Discovery is best effort. A broken report must never block project management.
+		_ = attempt(func() {
+			summary += websiteLines(p.lastSite(live))
+		})
+	}
+	return summary
+}
+
+func websiteLines(report string) string {
+	var lines string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(report, "\n") {
+		raw, ok := strings.CutPrefix(line, "Site: ")
+		if !ok {
+			continue
+		}
+		clean := healthOrigin(raw)
+		origin, _, _ := strings.Cut(clean, "\n")
+		if origin == "" || seen[origin] {
+			continue
+		}
+		seen[origin] = true
+		scope := ""
+		for _, label := range []string{"(VPS only)", "(private network)"} {
+			if strings.Contains(clean, label) {
+				scope = " " + label
+			}
+		}
+		lines += "\n     Website: " + strings.TrimPrefix(origin, "Site: ") + scope
+	}
+	return lines
 }
 
 func manageProjects(projects []Project) {

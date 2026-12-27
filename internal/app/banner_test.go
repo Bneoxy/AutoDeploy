@@ -1,35 +1,27 @@
 package app
 
 import (
-	"bytes"
-	"encoding/base64"
-	"image/png"
+	"os"
 	"strings"
 	"testing"
 )
 
-func TestImageAssets(t *testing.T) {
-	b, e := base64.StdEncoding.DecodeString(pngData)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if _, e = png.Decode(bytes.NewReader(b)); e != nil {
-		t.Fatal(e)
-	}
-	b, e = base64.StdEncoding.DecodeString(sixData)
-	if e != nil || !bytes.HasPrefix(b, []byte("\033P")) || !bytes.HasSuffix(b, []byte("\033\\")) {
-		t.Fatal("invalid SIXEL frame")
+func TestWebsiteLines(t *testing.T) {
+	report := "Site: https://example.com/health?secret=1\nPort: 443\nSite: https://example.com/\nSite: http://user:pass@bad.example/\nSite: http://127.0.0.1:1111/"
+	got := websiteLines(report)
+	if got != "\n     Website: https://example.com/\n     Website: http://127.0.0.1:1111/ (VPS only)" {
+		t.Fatal(got)
 	}
 }
 
-func TestBlockPortrait(t *testing.T) {
-	for _, size := range [][2]int{{24, 80}, {32, 30}, {60, 120}} {
-		out := blockPortrait(size[0], size[1])
-		if !strings.Contains(out, "▀") || strings.Count(out, "\n") > size[0]-10 || !strings.HasSuffix(out, "\033[0m\n") {
-			t.Fatal(size)
-		}
-	}
-	if blockPortrait(8, 20) != "" {
-		t.Fatal("too small")
+func TestExistingProjectWebsite(t *testing.T) {
+	p := Project{Name: "demo", Dir: t.TempDir()}
+	sha := strings.Repeat("a", 40)
+	save(p.file("config.yml"), "repo: demo/shop\nbranch: main\nport: 1111")
+	save(p.file("live"), sha)
+	check(os.MkdirAll(p.release(sha), 0700))
+	save(p.release(sha)+"/site.txt", "Site: http://192.0.2.1:1111/")
+	if !strings.Contains(p.summary(), "Website: http://192.0.2.1:1111/") {
+		t.Fatal(p.summary())
 	}
 }
