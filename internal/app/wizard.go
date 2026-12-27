@@ -297,7 +297,7 @@ func nextName(base string) string {
 func (p *Project) choosePort() {
 	def := strconv.Itoa(p.Port)
 	if p.Source == "" {
-		fmt.Println("Enter keeps Compose ports. A custom port requires one published TCP mapping.")
+		fmt.Println("Enter keeps Compose ports. A custom port publishes only frontend on multi-service stacks with one frontend TCP mapping.")
 		def = "compose"
 	} else if p.Port == 0 {
 		def = ""

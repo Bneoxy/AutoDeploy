@@ -153,3 +153,21 @@ func TestRemovalChoices(t *testing.T) {
 		}
 	}
 }
+
+func TestFrontendStackPort(t *testing.T) {
+	ports := map[string][]map[string]any{
+		"frontend": {{"target": 3000, "published": "3000", "protocol": "tcp"}},
+		"backend":  {{"target": 8080, "published": "5000"}},
+		"postgres": {{"target": 5432, "published": "5432"}},
+		"mailpit":  {{"target": 1025}, {"target": 8025}},
+	}
+	result := portOverride(ports, 1111)
+	for _, want := range []string{`"published":"1111"`, `"target":3000`, `"frontend":`} {
+		if !strings.Contains(result, want) {
+			t.Fatal(result)
+		}
+	}
+	if strings.Count(result, "ports: !override []") != 3 {
+		t.Fatal(result)
+	}
+}
