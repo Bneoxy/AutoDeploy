@@ -10,6 +10,7 @@ import (
 
 func menu() {
 	banner()
+	var notice string
 	for {
 		fmt.Println("\nAutoDeploy  |  Projects")
 		entries, e := os.ReadDir(root)
@@ -24,8 +25,12 @@ func menu() {
 		}
 		fmt.Println("1 Add project    2 Advanced setup    3 Check GitHub   4 Deploy")
 		fmt.Println("5 History        6 Pause             7 Resume         8 Retry")
-		fmt.Println("9 Rollback       T Replace token     U Uninstall      0 Exit")
+		fmt.Println("9 Rollback       T Replace existing project token     U Uninstall      0 Exit")
 		fmt.Println("P Projects and ports / Remove project")
+		if notice != "" {
+			fmt.Println(notice)
+			notice = ""
+		}
 		choice := strings.ToLower(ask("Action", "0"))
 		// The installing user's launcher confirms and performs removal.
 		if choice == "u" || choice == "uninstall" {
@@ -56,12 +61,15 @@ func menu() {
 				return
 			}
 			p.action(cmd)
+			if cmd == "token" {
+				notice = "Updated credentials for " + p.Name + ". Use 1 to add a new repository."
+			}
 		})
 		if err == io.EOF {
 			return
 		}
 		if err != nil {
-			fmt.Println("Action stopped:", err)
+			notice = fmt.Sprint("Action stopped: ", err)
 		}
 	}
 }

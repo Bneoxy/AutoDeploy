@@ -37,7 +37,7 @@ autodeploy
 3/3  VPS port [18081]
 ```
 
-**Submitting the port starts deployment.** Only connect code you trust with Docker access. A private repo also needs a [read-only token](docs/operations.md#private-repositories).
+**Submitting the port starts deployment.** Only connect code you trust with Docker access. For a private repo, press Enter to generate a dedicated SSH key. Open the displayed GitHub link, paste the public key with write access disabled, save it and press Enter to verify. Keep the wizard open during setup. Automatic updates reuse this key over SSH on port 443. Remove unused keys on GitHub after cancelling or deleting a project. Choose T at the access prompt for [token authentication](docs/operations.md#private-repositories). Private Actions checks still need an Actions read token.
 
 After the checks pass, AutoDeploy prints the address. For example:
 

@@ -51,14 +51,55 @@ func defaultName(repo string) string {
 
 // Query HEAD before asking for a branch. Public projects need no credential.
 func (p Project) discover() string {
-	var refs string
-	lookup := func() { refs = p.git("ls-remote", "--symref", p.remote(), "HEAD") }
-	if attempt(lookup) != nil {
-		fmt.Println("Could not read the public repository. For a private repo, provide a read-only token. Enter cancels.")
-		t := token()
-		must(t != "", "check the repository URL or network and retry")
-		save(p.file("token"), t)
-		lookup()
+	return p.discoverWith(func() string {
+		for {
+			switch strings.ToLower(ask("Private repository access: S SSH deploy key / T token / C cancel", "s")) {
+			case "s", "ssh":
+				p.prepareSSH()
+				return ""
+			case "t", "token":
+				fmt.Println("Grant Contents: Read for " + p.Repo + ". Enter cancels.")
+				return token()
+			case "c", "cancel":
+				panic("cancelled")
+			}
+		}
+	})
+}
+
+func (p Project) discoverWith(prompt func() string) string {
+	var refs, candidate string
+	for {
+		err := attempt(func() {
+			refs = p.gitWithToken(candidate, "ls-remote", "--symref", p.remote(), "HEAD")
+		})
+		if err == nil {
+			must(refs != "", "No default branch found. Push a commit and set the default branch on GitHub.")
+			if candidate != "" {
+				save(p.file("token"), candidate)
+				fmt.Println("Verified access to " + p.Repo)
+			}
+			break
+		}
+		if exists(p.file("deploy_key")) {
+			fmt.Println("SSH access failed. Check the key and repository, then retry with the same key.")
+			p.confirmSSH()
+			continue
+		}
+		if candidate == "" {
+			fmt.Println("Cannot read " + p.Repo + " anonymously. Check the URL and network.")
+		} else {
+			fmt.Printf("Cannot read %s with that token. Check the URL, network, token expiration and organization approval.\n", p.Repo)
+		}
+
+		candidate = strings.TrimSpace(prompt())
+		if exists(p.file("deploy_key")) {
+			continue
+		}
+		must(candidate != "", "cancelled")
+		if fields := strings.Fields(candidate); len(fields) == 2 && strings.EqualFold(fields[0], "Bearer") {
+			candidate = fields[1]
+		}
 	}
 	f := strings.Fields(refs)
 	if len(f) > 2 && f[0] == "ref:" {
@@ -225,6 +266,9 @@ func setup(p Project, advanced bool) {
 		fmt.Printf("Project %s, branch %s, Compose %s, CI workflow %q\n", p.Name, p.Branch, p.Compose, p.Workflow)
 	}
 	p.validate()
+	if p.Workflow != "" && exists(p.file("deploy_key")) && read(p.file("token")) == "" {
+		panic("Private Actions checks require a separate Actions read token. Leave the workflow disabled for SSH-only deployment.")
+	}
 	if p.Workflow != "" && !p.ci(p.tip()) {
 		fmt.Println("Waiting for successful push CI.")
 	}

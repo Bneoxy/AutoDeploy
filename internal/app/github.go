@@ -9,10 +9,21 @@ import (
 	"time"
 )
 
-func (p Project) remote() string { return "https://github.com/" + p.Repo + ".git" }
+func (p Project) remote() string {
+	if exists(p.file("deploy_key")) {
+		return "git@github.com:" + p.Repo + ".git"
+	}
+	return "https://github.com/" + p.Repo + ".git"
+}
 func (p Project) git(args ...string) string {
+	return p.gitWithToken(read(p.file("token")), args...)
+}
+func (p Project) gitWithToken(t string, args ...string) string {
 	env := []string{"GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1"}
-	if t := read(p.file("token")); t != "" {
+	if exists(p.file("deploy_key")) {
+		env = append(env, "GIT_SSH_VARIANT=ssh", "GIT_SSH_COMMAND="+deploySSH,
+			"DEPLOY_IDENTITY="+p.file("deploy_key"), "DEPLOY_HOSTS="+p.file("github_hosts"))
+	} else if t != "" {
 		env = append(env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic "+base64.StdEncoding.EncodeToString([]byte("x-access-token:"+t)))
 	}
 	return run(p.Dir, env, false, append([]string{"git", "-c", "credential.helper=", "-c", "http.followRedirects=false"}, args...)...)
