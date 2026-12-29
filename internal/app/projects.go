@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -35,13 +36,33 @@ func (p Project) summary() string {
 		state = "paused"
 	}
 	summary := fmt.Sprintf("%s   %s @ %s   port %s   %s", p.Name, cfg.Repo, cfg.Branch, port, state)
+	var websites string
 	if hash.MatchString(live) {
 		// Discovery is best effort. A broken report must never block project management.
 		_ = attempt(func() {
-			summary += websiteLines(p.lastSite(live))
+			websites = websiteLines(p.lastSite(live))
 		})
 	}
-	return summary
+	if websites == "" {
+		websites = configuredWebsite(cfg)
+	}
+	return summary + websites
+}
+
+func configuredWebsite(cfg Config) string {
+	if lines := websiteLines(healthOrigin(cfg.Health)); lines != "" {
+		return lines + " (configured)"
+	}
+	if cfg.Port < 1 || cfg.Port > 65535 {
+		return "\n     Website: unavailable (no published web port detected)"
+	}
+	ip := net.ParseIP(cfg.Bind)
+	if ip == nil || ip.IsUnspecified() {
+		ip = net.IPv4(127, 0, 0, 1)
+		_ = attempt(func() { ip = net.ParseIP(serverIP()) })
+	}
+	addr := net.JoinHostPort(ip.String(), strconv.Itoa(cfg.Port))
+	return websiteLines("Site: http://" + addr + "/") + " (unverified)"
 }
 
 func websiteLines(report string) string {

@@ -26,13 +26,28 @@ func TestExistingProjectWebsite(t *testing.T) {
 	}
 }
 
-func TestHeadsetBanner(t *testing.T) {
-	if !strings.Contains(headset, "AutoDeploy") || strings.Count(headset, "\n") > 9 {
+func TestRocketBanner(t *testing.T) {
+	if !strings.Contains(rocket, "AutoDeploy") || strings.Count(rocket, "\n") > 9 {
 		t.Fatal("expected compact branded banner")
 	}
-	for _, line := range strings.Split(headset, "\n") {
+	for _, line := range strings.Split(rocket, "\n") {
 		if len(line) > 39 || strings.IndexFunc(line, func(r rune) bool { return r < 32 || r > 126 }) >= 0 {
 			t.Fatal("banner must fit narrow ASCII terminals")
 		}
+	}
+}
+
+func TestMenuFallback(t *testing.T) {
+	p := Project{Name: "shop", Dir: t.TempDir()}
+	save(p.file("config.yml"), "repo: demo/shop\nbranch: main\nport: 1221\nbind: 192.0.2.10")
+	save(p.file("live"), "legacy")
+	if got := p.summary(); !strings.Contains(got, "Website: http://192.0.2.10:1221/ (unverified)") {
+		t.Fatal(got)
+	}
+	if got := configuredWebsite(Config{Health: "https://shop.example/health?token=secret"}); got != "\n     Website: https://shop.example/ (configured)" {
+		t.Fatal(got)
+	}
+	if got := configuredWebsite(Config{Port: 1221, Bind: "::1"}); !strings.Contains(got, "http://[::1]:1221/ (VPS only)") {
+		t.Fatal(got)
 	}
 }

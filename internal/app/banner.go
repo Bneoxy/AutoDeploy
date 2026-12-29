@@ -6,16 +6,14 @@ import (
 	"os/exec"
 )
 
-const headset = `         .-"""""""-.
-       .'  .-----.  '.
-      /  .'  /\   '.  \
-     /  /___/  \__  \  \
-    |  /  __    __'-.\  |
-   [| |  'o'    'o'  | |]   AutoDeploy
-   [| |   "      "   | |]   ----------
-    |  \    \__/    /--o
-    /   '._      _.'   \
-   /___/   '-..-'   \___\`
+const rocket = `           /\
+          /  \       *
+     .   | () |    AutoDeploy
+         |    |    ==========
+        /|____|\
+       /_/ /\ \_\    .
+          /~~\
+         .    .`
 
 func banner() {
 	if os.Getenv("AUTODEPLOY_NO_ART") != "" {
@@ -27,9 +25,9 @@ func banner() {
 	if b, err := size.Output(); err == nil {
 		fmt.Sscan(string(b), &h, &w)
 	}
-	if w < 40 || h < 21 || os.Getenv("AUTODEPLOY_IMAGE") == "compact" {
+	if w < 40 || h < 19 || os.Getenv("AUTODEPLOY_IMAGE") == "compact" {
 		fmt.Println("AutoDeploy")
 		return
 	}
-	fmt.Println(headset)
+	fmt.Println(rocket)
 }
