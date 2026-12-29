@@ -9,9 +9,9 @@ import (
 )
 
 func menu() {
+	banner()
 	var notice string
 	for {
-		banner()
 		fmt.Println("\nAutoDeploy  |  Projects")
 		entries, e := os.ReadDir(root)
 		check(e)
